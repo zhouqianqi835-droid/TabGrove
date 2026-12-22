@@ -1,0 +1,7 @@
+testing-*/
+node_modules/
+sidebar.png
+map.png
+*.log
+.DS_Store
+Thumbs.db

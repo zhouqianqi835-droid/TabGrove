@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "TabGrove",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "description": "Track a tab and its branches across windows. Jump, close, and explore a live map.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAutUEqCC1efTcdSSpB04xOmGpTP25vLQ/QXe/bwJw7Ice3NKUBk3ywiNbedW+nFy70z1H4V136tMWoK1KoUxq/Slh8YcOIPCqBn9kicIRiSeJwmiatC7c0CyCz+ZCaNCSpH3SvTjbT6au/163023nLBbjJ9oFZgbv6ZJgrz/j1XwvMxckr4/hf12bTAFTJhtPx2hm6IKOmtrV7DB3DBAXDWNQqfm+/UMWwus4eDbFkqLo03tPDgisPTllR7nf/t6KfDK1vd0CU/zRSSCNba3UKRG4yN1aRqfBckVC122/6/0K9146VHxfe5lBkoljpjB53vpaT4BqB8xAD67ouwhYdQIDAQAB",
+  "permissions": ["tabs", "storage", "sidePanel", "webNavigation", "scripting"],
+  "host_permissions": ["file:///*","https://*/*","http://*/*"],
+  "background": {"service_worker":"worker.js","type":"module"},
+  "icons": {"16":"icon16.png","32":"icon32.png","48":"icon48.png","128":"icon128.png"},
+  "action": {"default_title":"Open TabGrove","default_icon":{"16":"icon16.png","32":"icon32.png","48":"icon48.png","128":"icon128.png"}},
+  "side_panel": {"default_path":"panel.html"},
+  "externally_connectable": {"ids":["jcdedgcmcmecnfnljomnpppihhidclbd"]},
+  "commands": {
+    "track": {"suggested_key":{"default":"Alt+Shift+G"},"description":"Track current tab"},
+    "map": {"description":"Open the tree map"}
+  }
+}

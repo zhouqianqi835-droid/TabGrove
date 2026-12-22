@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabGrove</title><link rel="stylesheet" href="style.css"><script type="module" src="panel.js"></script></head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#106757"/><path d="M11 9v13q0 4 4 4h8M11 16h8q4 0 4-4V9" stroke="#ebffed" stroke-width="2"/><circle cx="11" cy="9" r="3" fill="#d2ed7c"/><circle cx="23" cy="9" r="3" fill="#fff"/><circle cx="23" cy="26" r="3" fill="#fff"/></svg>TabGrove</div>
+ <button id="map" class="outline">Tree map <span>↗</span></button>
+ <button id="full" class="outline">Full screen</button>
+</header>
+<section id="toolbar">
+ <button id="track">＋ Track this tab</button>
+ <div id="stats"></div>
+ <button id="expand" class="plain">Expand all</button>
+</section>
+<div id="hint" hidden></div>
+<main id="viewport"><div id="surface"></div>
+ <div id="empty" hidden><svg viewBox="0 0 108 80" fill="none" aria-hidden="true"><path d="M22 40h22q9 0 9-9V21q0-8 9-8h20M44 40q9 0 9 9v10q0 8 9 8h20" stroke="#92b8ac" stroke-width="2"/><rect x="3" y="29" width="30" height="22" rx="6" fill="#126757"/><rect x="75" y="2" width="30" height="22" rx="6" fill="#d3e99c" stroke="#76a084"/><rect x="75" y="56" width="30" height="22" rx="6" fill="white" stroke="#76a084"/></svg>
+ <h2>Start a tree</h2><p>Track a tab in the side panel, then middle-click a link or button. Its new tab will appear here.</p></div>
+</main>
+<footer><span class="dot"></span>Active in window <span class="orphanKey">◇</span> Orphan
+ <div id="zooms"><button id="out" title="Zoom out">−</button><output id="scale"></output><button id="in" title="Zoom in">+</button><button id="fit">Fit</button></div></footer>
+<dialog id="confirm"><h2></h2><p></p><div><button id="cancel" autofocus>Cancel</button><button id="accept"></button></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

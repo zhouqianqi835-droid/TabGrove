@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Start · Open Anyway</title>
+<style>body{font:18px/1.5 system-ui;color:#143d35;max-width:540px;margin:14vh auto;padding:20px}button{font:inherit;color:white;background:#126958;padding:12px 20px;border:0;border-radius:10px;cursor:pointer}</style>
+<h1>TabGrove test</h1>
+<p>Track this tab, then middle-click the button. You should see Start and Result in separate tabs, with Result under Start in the tree.</p>
+<button id="go">Show the hidden view ↗</button>
+<script>
+document.querySelector('#go').onclick = () => {
+  document.title='Result · Open Anyway'
+  document.querySelector('h1').textContent='Result'
+  document.querySelector('p').textContent='The button ran. Look for the parent in TabGrove.'
+  document.querySelector('#go').hidden=true
+}
+</script>
+</html>

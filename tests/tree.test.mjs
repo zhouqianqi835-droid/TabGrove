@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {add,byTab,children,fresh,drop,handoff,layout} from '../extension/tree.mjs'
+
+test('tracking is opt in, with duplicate-safe opener events',()=>{
+  const s=fresh()
+  add(s,12,11)
+  assert.equal(s.nodes.length,0)
+  add(s,11);add(s,12,11);add(s,12,11)
+  assert.equal(s.nodes.length,2)
+  assert.equal(byTab(s,12).parent,byTab(s,11).id)
+})
+test('Open Anyway swaps preserve the source position and prior children',()=>{
+  const s=fresh()
+  const root=add(s,11)
+  const first=add(s,12,11)
+  const grand=add(s,13,12)
+  add(s,14,12)
+  const next=handoff(s,12,14,'Second view')
+  assert.equal(first.tab,14)
+  assert.equal(first.parent,root.id)
+  assert.deepEqual(children(s,first.id),[grand,next])
+  assert.equal(next.tab,12)
+  assert.equal(next.label,'Second view')
+  assert.equal(handoff(s,12,14),undefined)
+})
+test('removal orphans direct children and preserves grandchildren',()=>{
+  const s=fresh()
+  add(s,1);add(s,2,1);const c=add(s,3,2);const d=add(s,4,3)
+  drop(s,2);drop(s,2)
+  assert(c.orphan && c.parent===null)
+  assert.equal(d.parent,c.id)
+  assert.equal(d.orphan,false)
+  assert.equal(s.nodes.length,3)
+})
+test('folding only changes visible layout',()=>{
+  const s=fresh()
+  const a=add(s,1);add(s,2,1);add(s,3,2);add(s,4)
+  const l=layout(s.nodes,new Set([a.id]))
+  assert.equal(l.points.size,2)
+  assert.equal(l.edges.length,0)
+  assert.equal(layout(s.nodes).edges.length,2)
+})
+test('wide trees have distinct positions and fit bounds',()=>{
+  const s=fresh()
+  add(s,1)
+  for(let i=2;i<=501;i++) add(s,i,1)
+  const {points,edges,height}=layout(s.nodes)
+  assert.equal(points.size,501)
+  assert.equal(edges.length,500)
+  assert.equal(new Set([...points.values()].map(p=>p.x+','+p.y)).size,501)
+  assert.equal(height,500*118-28)
+})
