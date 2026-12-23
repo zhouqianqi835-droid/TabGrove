@@ -53,16 +53,35 @@ async function test() {
     await page.bringToFront()
     await map.locator('[data-id="2"]').waitFor()
 
-    const other = await ctx.newPage()
-    await other.goto(sample + '?another')
+    const newTab = ctx.waitForEvent('page')
+    const freshURL = await w.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, windowType: 'normal' })
+      const created = await chrome.tabs.create({ windowId: tab.windowId, active: true })
+      return created.pendingUrl || created.url
+    })
+    const other = await newTab
+    assert.equal(freshURL, 'chrome://newtab/')
+    await other.goto(sample + '?search=unrelated')
     await other.evaluate(
       () =>
         (document.title =
-          'A very long tab title for testing the automatic sizing of a second tree in another research session')
+          'Search results for a new topic in a separate tree, independent of the original research session')
     )
     await other.bringToFront()
     await map.locator('#track:enabled').click()
     await map.locator('[data-id="3"]').waitFor()
+    assert.deepEqual(
+      await w.evaluate(async () =>
+        (await chrome.storage.session.get('tree')).tree.nodes.map((n) => n.parent)
+      ),
+      [null, 1, null]
+    )
+    assert.equal(await map.locator('#stats').textContent(), '3 tabs · 2 trees · 1 window')
+    assert.match(await map.locator('[data-id="2"] .tagline').textContent(), /Tree 1 · Window 1/)
+    assert.match(await map.locator('[data-id="3"] .tagline').textContent(), /Tree 2 · Window 1/)
+    await map.locator('#fit').click()
+    await shot(map, 'independent')
+    console.log('PASS browser New Tab → search → Track starts a new tree, middle-click stays in the first')
     const center = async (selector) => {
       const { x, y, width, height } = await map.locator(selector).boundingBox()
       return [x + width / 2, y + height / 2]

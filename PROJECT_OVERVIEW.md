@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.5.1** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+**Version 0.5.2** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
 
 ## Firefox packaging
 
@@ -13,7 +13,7 @@ The Firefox background remembers the last focused normal browser window while th
 The primary use case is browsing AI-generated standalone HTML files. Many buttons update a view in place. Multiple tabs can have identical URLs and titles while showing different content. Preserve the user's path through open tabs, show which tab is active in each window, and make it easy to jump or close one tab. Keep the first version limited to live tabs.
 
 - Tracking starts explicitly from the side panel or keyboard. Existing tabs are never retroactively attached. Several independent roots can coexist.
-- Chrome and Edge expose an opener or navigation source on many new tabs. TabGrove follows those relationships for tracked sources, including ordinary middle-click, Ctrl-click and other openings with a known source. The APIs do not consistently identify the exact mouse button. Tabs with no known source remain untracked.
+- A new browser tab can report an opener even when the user intends to start a separate search. Only follow an opener for an initial web or file destination. Firefox may supply it after an initial blank page. Stop considering that opener on reaching a browser page or completing the first load. A navigation target event can identify a genuine new link even without an opener.
 - A node follows its tab across navigation and window moves. A detached child becomes an orphan root. Only an explicit, confirmed subtree action may remove descendants.
 - The sidebar is compact. The map opens in a separate window to leave the active tab in each browsing window visible. Both UIs use one shared tree. Folding and camera position are local to each UI.
 - This is a session tool. There is no cloud sync, saved page content, closed-tab archive, automatic restoration or continuous browsing history.

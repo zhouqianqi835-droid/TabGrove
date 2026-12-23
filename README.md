@@ -2,6 +2,8 @@
 
 Track where your tabs came from while exploring a web page or a local HTML app. Start with one tab and follow its descendants across windows. Each tracked root is separate.
 
+Open a fresh browser tab with **Ctrl+T** or **+**, search, then choose **Track this tab** to start another tree. Middle-clicking a link from a tracked tab adds a branch. The labels show tree and window numbers separately. Two independent trees can both be in Window 1. To split an existing branch, right-click its first tab in the map and choose **Detach as new tree**.
+
 ## Firefox desktop
 
 Run `python tools/build_firefox.py` with Python 3. The `-firefox.zip` in `dist/` contains the Firefox manifest and readable source. The matching `-source.zip` includes the original manifest, build script and reviewer instructions. It targets Firefox 142 or later. The release for Chrome and Edge still uses the original [extension](extension) folder.

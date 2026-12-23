@@ -8,7 +8,7 @@ SOURCE = ROOT / 'extension'
 # The manifest lists all modules imported by the embedded UI.
 # Keep worker-only code, extension pages and static assets private.
 PRIVATE_FILES = (
-    'worker.js', 'tree/actions.mjs', 'tree/arrange.mjs', 'tree/guard.js',
+    'worker.js', 'tree/actions.mjs', 'tree/arrange.mjs', 'tree/openings.mjs', 'tree/guard.js',
     'sidebar/background.mjs', 'sidebar/dock.mjs', 'sidebar/preferences.mjs',
     'panel.html', 'start.js', 'style.css',
     'tree/tree.css', 'map/map.css', 'appearance/appearance.css',

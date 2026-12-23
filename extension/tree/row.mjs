@@ -18,9 +18,17 @@ export function createRowRenderer({
   toggle
 }) {
   const hasActive = new Set()
+  // Window numbers and tree numbers are independent. Number the current
+  // roots in display order, including roots whose descendants are folded.
+  const treeNumbers = new Map()
+  let rootCount = 0
+  for (const node of nodes)
+    treeNumbers.set(node.id, node.parent === null ? ++rootCount : treeNumbers.get(node.parent))
   for (const node of nodes.slice().reverse())
     if (node.active || hasActive.has(node.id)) hasActive.add(node.parent)
   return function card(node) {
+    const treeLabel = 'Tree ' + treeNumbers.get(node.id)
+    const windowLabel = 'Window ' + (windows.indexOf(node.windowId) + 1)
     const row = el(
       'div',
       'row' +
@@ -44,7 +52,8 @@ export function createRowRenderer({
       const info = [
         node.label,
         node.title,
-        'Window ' + (windows.indexOf(node.windowId) + 1),
+        treeLabel,
+        windowLabel,
         node.active ? 'Active' : '',
         node.orphan ? 'Orphan' : ''
       ]
@@ -78,9 +87,11 @@ export function createRowRenderer({
     if (isMap) go.append(el('span', 'url', node.label ? node.title : pathText(node.url)))
     const tags = el('span', 'tagline')
     if (node.active) tags.append(el('span', 'dot'))
-    tags.append('W' + (windows.indexOf(node.windowId) + 1) + (node.active ? ' active' : ''))
-    if (childCount)
-      tags.append(' · ' + childCount + (closed && hasActive.has(node.id) ? ' • active inside' : ''))
+    tags.append(treeLabel + ' · ' + windowLabel + (node.active ? ' active' : ''))
+    if (childCount) {
+      const countLabel = childCount + (childCount === 1 ? ' child' : ' children')
+      tags.append(' · ' + countLabel + (closed && hasActive.has(node.id) ? ' • active inside' : ''))
+    }
     if (node.orphan) tags.append(el('span', 'orphanText', '◇ Orphan'))
     go.append(tags)
     const actions = el('div', 'actions')

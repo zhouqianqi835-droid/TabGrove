@@ -60,6 +60,7 @@
 }
 .tagline {
   gap: 6px;
+  white-space: normal;
   color: var(--muted);
   font-size: 11px;
   margin-top: 3px;

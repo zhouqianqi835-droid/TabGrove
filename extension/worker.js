@@ -1,4 +1,5 @@
 import { arrange } from './tree/arrange.mjs'
+import { observeOpenings, web } from './tree/openings.mjs'
 import { createPreferences } from './sidebar/preferences.mjs'
 const api = globalThis.browser ?? globalThis.chrome
 import { fresh, byTab, add, dropClosed, handoff, children } from './tree/model.mjs'
@@ -11,7 +12,6 @@ const mapURL = runtime.getURL('panel.html?map')
 const localUI = runtime.getURL('panel.html')
 const firefox = runtime.getURL('').startsWith('moz-extension:')
 const ignore = () => {}
-const web = (url) => /^(file|https?):/.test(url || '')
 const allowed = (tab) => tab && !tab.incognito && web(tab.url || tab.pendingUrl)
 const count = (tree, node) => (node ? children(tree, node.id).length : 0)
 const preferences = createPreferences(storage)
@@ -78,13 +78,8 @@ function opened(tabId, source) {
     })
   )
 }
-tabs.onCreated.addListener((tab) => {
-  if (!tab.incognito && ![tab.url, tab.pendingUrl].includes(mapURL)) opened(tab.id, tab.openerTabId)
-  refresh()
-})
-api.webNavigation.onCreatedNavigationTarget.addListener((e) => {
-  if (web(e.url)) opened(e.tabId, e.sourceTabId)
-})
+observeOpenings(api, firefox, opened)
+tabs.onCreated.addListener(refresh)
 // A large subtree close may generate hundreds of onRemoved events while
 // tabs.remove is still pending. Drain them together on the next queue turn.
 let removed
@@ -112,7 +107,6 @@ tabs.onReplaced?.addListener((id, old) =>
   )
 )
 tabs.onUpdated.addListener((id, info) => {
-  if (firefox && Number.isInteger(info.openerTabId)) opened(id, info.openerTabId)
   if (info.status === 'complete' || info.url)
     serial(async () => {
       const tree = await read()
