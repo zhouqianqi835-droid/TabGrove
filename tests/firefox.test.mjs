@@ -22,7 +22,7 @@ const area = (values = {}) => ({
     Object.assign(values, delta)
   },
   async remove(name) {
-    delete values[name]
+    for (const key of [name].flat()) delete values[key]
   }
 })
 const idle = async () => {}
@@ -115,6 +115,24 @@ test('Firefox background works without Chromium APIs and keeps the browsing wind
   await assert.rejects(send('rail', { win: 2, side: 'left', file: true }), /page changed/)
   await send('shortcuts')
   assert.equal(shortcutEditor, true)
+  const setRule = (tab, win, scope, value) =>
+    send('sidebarPreference', { tab, win, scope, value, name: 'auto' })
+  await setRule(2, 5, 'global', true)
+  await setRule(1, 2, 'page', false)
+  assert.equal((await send('state', { win: 2 })).sidebarPrefs.values.auto, false)
+  assert.equal((await send('state', { win: 5 })).sidebarPrefs.values.auto, true)
+  assert.deepEqual(await setRule(2, 2, 'page', false), { stale: true })
+  await setRule(2, 5, 'children', false)
+  pages.push({ id: 4, windowId: 5, url: 'file:///other.html', openerTabId: 2 })
+  browser.tabs.onCreated.emit(pages.at(-1))
+  pages[1].active = false
+  pages.at(-1).active = true
+  assert.equal((await send('state', { win: 5 })).sidebarPrefs.values.auto, false)
+  await setRule(4, 5, 'page', true)
+  browser.tabs.onRemoved.emit(4)
+  pages.pop()
+  pages[1].active = true
+  assert.equal((await send('state', { win: 5 })).sidebarPrefs.values.auto, true)
   const branch = await send('forgetTree', { tab: 2, id: 1 })
   assert.equal(branch.confirm, 2)
   await send('forgetTree', { tab: 2, id: 1, confirmed: branch.members })

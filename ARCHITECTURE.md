@@ -9,6 +9,8 @@ Chrome, Edge and Firefox run the same [extension source](extension). For most fi
 | The sidebar covers a video player or a fixed header | [sidebar/page-space.mjs](extension/sidebar/page-space.mjs) reserves room on the page and removes temporary styles when the sidebar closes. |
 | Width limits, resizing or double-click behavior | [sidebar/rail.mjs](extension/sidebar/rail.mjs) owns the in-page sidebar and resize handle. The browser controls native width. |
 | Left, Right or Native does the wrong thing | [sidebar/settings.mjs](extension/sidebar/settings.mjs) handles the buttons. [background.mjs](extension/sidebar/background.mjs) handles browser shortcuts. [dock.mjs](extension/sidebar/dock.mjs) mounts the chosen sidebar as tabs change. |
+| Auto-adjust, width lock and right-click defaults | [sidebar/controls.mjs](extension/sidebar/controls.mjs) handles the buttons. [preferences.mjs](extension/sidebar/preferences.mjs) resolves the three levels. [fit.mjs](extension/sidebar/fit.mjs) sizes the active tree. |
+| Drag a tree or change a branch's parent | [shared/drag.mjs](extension/shared/drag.mjs) detects drags. [tree/move.mjs](extension/tree/move.mjs) handles map drops. [sidebar/reorder.mjs](extension/sidebar/reorder.mjs) handles sidebar dividers. [tree/arrange.mjs](extension/tree/arrange.mjs) validates and stores changes. |
 | Indentation, hidden titles or a long chain of tabs | [sidebar/layout.mjs](extension/sidebar/layout.mjs) calculates indentation. [view.mjs](extension/sidebar/view.mjs) chooses the level of detail and draws the outline. |
 | Zoom thresholds or branch spacing | [map/layout.mjs](extension/map/layout.mjs) computes positions. [map/view.mjs](extension/map/view.mjs) handles zoom, fit, full screen and drawing. |
 | A tab has the wrong parent or becomes an orphan | [tree/model.mjs](extension/tree/model.mjs) owns the relationships and stable IDs. Browser events arrive in [worker.js](extension/worker.js). |
@@ -35,6 +37,7 @@ Run these commands from the project root.
 | All fast tests, including simulated Firefox APIs | `node --test tests/*.test.mjs` |
 | Subtree safety only | `node --test tests/actions.test.mjs` |
 | Chrome sidebar, page layout and clicks | `node tests/reflow.cjs` with Playwright and its Chromium browser installed |
+| Tree movement, width lock and inheritance | `node tests/gestures.cjs` with Playwright and Chromium installed |
 | Rebuild Firefox after a change | `python tools/build_firefox.py` |
 
 When adding an imported module to the in-page interface, include it in `web_accessible_resources` in the manifest. [The module test](tests/modules.test.mjs) checks the import list. Keep worker-only modules private. Add private files and new stylesheets to [the Firefox packager](tools/build_firefox.py). Its ZIP is generated from source and needs Mozilla signing for permanent installation.

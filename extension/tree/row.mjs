@@ -53,7 +53,9 @@ export function createRowRenderer({
       const dot = button(
         'node',
         closed ? '+' : '',
-        info + ' · Click to go to tab · Right-click for actions',
+        info +
+          ' · Click to go to tab · Right-click for actions' +
+          (isMap ? ' · Drag onto a tab to move branch' : ''),
         () => act('jump', node)
       )
       if (closed && hasActive.has(node.id)) row.classList.add('containsActive')
@@ -71,6 +73,7 @@ export function createRowRenderer({
     const go = button('jump', '', [node.label, node.title, node.url].filter(Boolean).join('\n'), () =>
       act('jump', node)
     )
+    if (isMap) go.title += '\nDrag onto another tab to move this branch'
     go.append(el('span', 'title', node.label || node.title))
     if (isMap) go.append(el('span', 'url', node.label ? node.title : pathText(node.url)))
     const tags = el('span', 'tagline')

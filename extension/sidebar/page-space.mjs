@@ -7,7 +7,7 @@ export function pageSpace() {
   const marked = new Set(),
     pending = new Set()
   const rules = new Map()
-  let side, size, frame, measureAll, base
+  let side, size, frame, measureAll, base, measuredViewport, wasDragging
   function unmark(node) {
     node.removeAttribute(marker)
     marked.delete(node)
@@ -83,9 +83,14 @@ export function pageSpace() {
   observer.observe(document.documentElement, { childList: true, subtree: true })
   return {
     reserve(edge, width, dragging) {
+      // Switching back to an already mounted tab should not re-scan its entire DOM.
+      const viewport = document.documentElement.clientWidth
+      if (side === edge && size === width && measuredViewport === viewport && wasDragging === dragging) return
+      measuredViewport = viewport
+      wasDragging = dragging
       side = edge
       size = width
-      const room = document.documentElement.clientWidth - size
+      const room = viewport - size
       // While dragging, reuse the measured rules and only change the two dimensions.
       if (dragging && sheet.cssRules.length) {
         const style = sheet.cssRules[0].style

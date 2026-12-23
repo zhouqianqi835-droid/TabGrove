@@ -58,6 +58,42 @@
       <button id="more" title="Zoom in">+</button>
       <button id="here" title="Find active" aria-label="Find active">◎</button>
     </section>
+    <section id="sidebarTools" aria-label="Sidebar behavior">
+      <button id="autoSidebar" aria-label="Auto-adjust sidebar" aria-pressed="false" disabled>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        >
+          <circle cx="10" cy="10" r="6" />
+          <circle cx="10" cy="10" r="2" fill="currentColor" />
+          <path d="M10 1v3m0 12v3M1 10h3m12 0h3" />
+        </svg>
+        <span>Auto</span>
+      </button>
+      <button id="lockSidebar" aria-label="Lock sidebar width" aria-pressed="false" disabled>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        >
+          <rect x="4" y="8.5" width="12" height="9" rx="2" />
+          <path class="openShackle" d="M13.5 8.5V6a3.5 3.5 0 0 0-7 0" />
+          <path class="shackle" d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5" />
+          <path d="M10 12v2" />
+        </svg>
+        <span>Lock</span>
+      </button>
+      <button id="resetLayout" hidden>Reset layout</button>
+    </section>
     <section id="toolbar">
       <button id="track" disabled>＋ Track this tab</button>
       <div id="stats"></div>
@@ -69,6 +105,7 @@
       <button id="expand" class="plain">Expand all</button>
     </section>
     <div id="hint" hidden></div>
+    <div id="dropRoot" hidden></div>
     <main id="viewport">
       <div id="surface"></div>
       <div id="empty" hidden>
@@ -99,6 +136,13 @@
         <button id="fit">Fit</button>
       </div>
     </footer>
+    <dialog id="sidebarRules" aria-labelledby="ruleHeading">
+      <button id="ruleDone" aria-label="Close sidebar preferences">×</button>
+      <h2 id="ruleHeading"></h2>
+      <p id="ruleDescription"></p>
+      <section id="ruleChoices"></section>
+      <p id="ruleCurrent" aria-live="polite"></p>
+    </dialog>
     <dialog id="settings" aria-labelledby="appearanceTitle">
       <button class="exit" id="done" aria-label="Close appearance">×</button>
       <h2 id="appearanceTitle">
@@ -154,6 +198,7 @@
       <h2 id="nodeTitle"></h2>
       <p id="nodeInfo"></p>
       <button id="visit">Go to tab</button>
+      <button id="detachBranch">Detach as new tree</button>
       <button id="toggleBranch">Collapse branch</button>
       <section id="paint"></section>
       <button id="detach">Stop tracking</button>

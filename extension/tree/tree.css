@@ -206,3 +206,29 @@
 #confirm p {
   overflow-wrap: anywhere;
 }
+
+#dropRoot {
+  position: fixed;
+  height: 34px;
+  background: #e3f1ea;
+  color: #075343;
+  border: 1px dashed var(--green);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 32px;
+  z-index: 5;
+}
+.movingBranch {
+  opacity: 0.55;
+}
+.row.dropTarget,
+#dropRoot.dropTarget {
+  outline: 3px solid var(--green);
+  outline-offset: -1px;
+  background: #cbeeda !important;
+}
+.dropBlocked {
+  outline: 2px dashed #af521c;
+  outline-offset: -1px;
+}

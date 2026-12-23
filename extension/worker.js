@@ -1,5 +1,7 @@
+import { arrange } from './tree/arrange.mjs'
+import { createPreferences } from './sidebar/preferences.mjs'
 const api = globalThis.browser ?? globalThis.chrome
-import { fresh, byTab, add, drop, handoff, children } from './tree/model.mjs'
+import { fresh, byTab, add, dropClosed, handoff, children } from './tree/model.mjs'
 import { createNodeActions } from './tree/actions.mjs'
 import { registerSidebar } from './sidebar/background.mjs'
 import { openRail, hideRail, notifyRails, hasRail } from './sidebar/dock.mjs'
@@ -12,6 +14,7 @@ const ignore = () => {}
 const web = (url) => /^(file|https?):/.test(url || '')
 const allowed = (tab) => tab && !tab.incognito && web(tab.url || tab.pendingUrl)
 const count = (tree, node) => (node ? children(tree, node.id).length : 0)
+const preferences = createPreferences(storage)
 let queue = Promise.resolve()
 function serial(fn, onError = console.error) {
   const job = queue.then(fn)
@@ -27,16 +30,15 @@ async function guard(tabId, on) {
   const spec = on ? { files: ['tree/guard.js'] } : { func: () => globalThis.__groveGuard?.() }
   await api.scripting.executeScript({ target: { tabId }, ...spec }).catch(ignore)
 }
-async function decorate(tree, tabId) {
-  const node = byTab(tree, tabId),
-    childCount = count(tree, node)
+async function decorate(tabId, childCount) {
+  const tracked = childCount !== undefined
   const msg =
     'Open TabGrove map' +
     (childCount
       ? ' · Closing leaves ' + childCount + ' direct child tab' + (childCount === 1 ? '' : 's') + ' orphaned'
       : '')
   await Promise.all([
-    action.setBadgeText({ tabId, text: childCount ? String(childCount) : node ? '•' : '' }).catch(ignore),
+    action.setBadgeText({ tabId, text: childCount ? String(childCount) : tracked ? '•' : '' }).catch(ignore),
     action.setBadgeBackgroundColor({ tabId, color: childCount ? '#ad571b' : '#097464' }).catch(ignore),
     action.setTitle({ tabId, title: msg }).catch(ignore),
     guard(tabId, childCount > 0)
@@ -57,7 +59,7 @@ async function change(edit) {
   )
   if (changed.length || result?.save) {
     await storage.session.set({ tree })
-    await Promise.all(changed.map((id) => decorate(tree, id)))
+    await Promise.all(changed.map((id) => decorate(id, after.get(id))))
     refresh()
   }
   return result
@@ -71,8 +73,8 @@ async function track(tab) {
 function opened(tabId, source) {
   if (!Number.isInteger(source)) return
   serial(() =>
-    change((tree) => {
-      if (byTab(tree, source)) add(tree, tabId, source)
+    change(async (tree) => {
+      if (byTab(tree, source) && add(tree, tabId, source)) await preferences.inherit(source, tabId)
     })
   )
 }
@@ -83,17 +85,27 @@ tabs.onCreated.addListener((tab) => {
 api.webNavigation.onCreatedNavigationTarget.addListener((e) => {
   if (web(e.url)) opened(e.tabId, e.sourceTabId)
 })
-tabs.onRemoved.addListener((id) =>
+// A large subtree close may generate hundreds of onRemoved events while
+// tabs.remove is still pending. Drain them together on the next queue turn.
+let removed
+tabs.onRemoved.addListener((id) => {
+  if (removed) {
+    removed.add(id)
+    return
+  }
+  removed = new Set([id])
   serial(async () => {
-    await change((tree) => {
-      drop(tree, id)
-    })
+    const batch = removed
+    removed = undefined
+    await preferences.remove([...batch])
+    await change((tree) => dropClosed(tree, batch))
     refresh()
   })
-)
+})
 tabs.onReplaced?.addListener((id, old) =>
   serial(() =>
-    change((tree) => {
+    change(async (tree) => {
+      await preferences.replace(old, id)
       const node = byTab(tree, old)
       if (node) node.tab = id
     })
@@ -175,8 +187,9 @@ if (!firefox)
         !(b.pendingUrl || b.url)?.startsWith('file:')
       )
         return
-      await change((tree) => {
-        handoff(tree, message.live, message.copy, String(message.label || '').slice(0, 72))
+      await change(async (tree) => {
+        const child = handoff(tree, message.live, message.copy, String(message.label || '').slice(0, 72))
+        if (child) await preferences.replace(message.live, message.copy, true)
       })
     }).then(
       () => reply(true),
@@ -204,6 +217,7 @@ async function snapshot(win) {
   })
   return {
     nodes,
+    sidebarPrefs: await preferences.snapshot(current?.id),
     current: current?.id,
     browser: current?.windowId,
     currentTitle: current?.title,
@@ -214,6 +228,14 @@ async function snapshot(win) {
 }
 async function handle(message) {
   if (message.op === 'state') return snapshot(message.win)
+  if (message.op === 'arrange') return change((tree) => arrange(tree, message))
+  if (message.op === 'sidebarPreference') {
+    const current = await tabs.get(message.tab).catch(() => null)
+    if (!current?.active || current.windowId !== message.win) return { stale: true }
+    await preferences.set(message)
+    refresh()
+    return preferences.snapshot(message.tab)
+  }
   if (message.op === 'rail') return openRail(message.win, message.side, message.file)
   if (message.op === 'undock') return hideRail(message.win)
   if (message.op === 'shortcuts') {

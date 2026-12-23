@@ -1,5 +1,6 @@
+import { bindTreeDrag } from '../shared/drag.mjs'
 import { layout, level } from './layout.mjs'
-export function createMap({ $, view, surface, folded, render, findActive, notice }) {
+export function createMap({ $, view, surface, folded, render, findActive, notice, arrange }) {
   let scene,
     initialized = false
 
@@ -17,8 +18,35 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
   }
   document.onfullscreenchange = () =>
     ($('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen')
+  const groups = new Map()
+  const cancelDrag = bindTreeDrag(view, ({ tree }) => {
+    const { group, root } = groups.get(tree)
+    const original = root.mapOffset ?? { x: 0, y: 0 }
+    let x, y
+    group.classList.add('raised')
+    return {
+      move(dx, dy) {
+        x = dx / z
+        y = dy / z
+        group.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+      },
+      cancel() {
+        group.style.transform = ''
+        group.classList.remove('raised')
+      },
+      finish() {
+        group.style.transform = 'translate(' + x + 'px,' + y + 'px)'
+        arrange({ id: root.id, tab: root.tab, x: original.x + x, y: original.y + y })
+      }
+    }
+  })
   function draw({ nodes, styles, card, mode }) {
+    cancelDrag()
+    groups.clear()
     const cards = new Map()
+    const ns = 'http://www.w3.org/2000/svg'
+    const fragment = document.createDocumentFragment()
+    const owners = new Map()
     const dims =
       mode === 'nodes'
         ? { cardWidth: 40, cardHeight: 40, gapX: 96, gapY: 40 }
@@ -33,13 +61,46 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
       const row = card(node)
       row.style.width = dims.cardWidth + 'px'
       cards.set(node.id, row)
-      surface.append(row)
+      let owner = owners.get(node.parent)
+      if (!owner) {
+        const group = document.createElement('div')
+        group.className = 'mapTree'
+        group.dataset.tree = node.id
+        const links = document.createElementNS(ns, 'svg')
+        links.classList.add('links')
+        group.append(links)
+        fragment.append(group)
+        owner = { group, links, root: node }
+        groups.set(node.id, owner)
+      }
+      owners.set(node.id, owner)
+      owner.group.append(row)
+      if (node.parent === null) {
+        const grip = document.createElement('button')
+        grip.className = 'treeGrip'
+        grip.title = 'Drag this tree · Double-click to restore its position'
+        grip.setAttribute('aria-label', 'Move tree · ' + (node.label || node.title))
+        grip.textContent = '⠿'
+        grip.ondblclick = () => arrange({ id: node.id, tab: node.tab, x: 0, y: 0 })
+        grip.onkeydown = (event) => {
+          const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+          const step = steps[event.key]
+          if (!step) return
+          event.preventDefault()
+          const offset = node.mapOffset ?? { x: 0, y: 0 }
+          arrange({
+            id: node.id,
+            tab: node.tab,
+            x: offset.x + (step[0] * 32) / z,
+            y: offset.y + (step[1] * 32) / z
+          })
+        }
+        row.append(grip)
+      }
     }
+    surface.replaceChildren(fragment)
     if (mode === 'detail') for (const [id, row] of cards) heights.set(id, row.offsetHeight)
     scene = layout(nodes, folded, { ...dims, heights })
-    const ns = 'http://www.w3.org/2000/svg',
-      links = document.createElementNS(ns, 'svg')
-    links.classList.add('links')
     for (const [a, b] of scene.edges) {
       const p = scene.points.get(a),
         q = scene.points.get(b),
@@ -70,9 +131,8 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
       path.setAttribute('stroke', styles.get(b).line)
       path.setAttribute('stroke-width', '2')
       path.setAttribute('vector-effect', 'non-scaling-stroke')
-      links.append(path)
+      owners.get(a).links.append(path)
     }
-    surface.prepend(links)
     for (const [id, row] of cards) {
       const p = scene.points.get(id)
       row.style.left = p.x + 'px'
@@ -106,8 +166,8 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
       render()
       z = Math.max(0.001, Math.min(0.65, space()))
     }
-    x = (view.clientWidth - scene.width * z) / 2
-    y = (view.clientHeight - scene.height * z) / 2
+    x = (view.clientWidth - scene.width * z) / 2 - scene.left * z
+    y = (view.clientHeight - scene.height * z) / 2 - scene.top * z
     transform()
   }
   function zoom(factor, cx = view.clientWidth / 2, cy = view.clientHeight / 2) {
@@ -142,8 +202,10 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
   for (const b of $('levels').children)
     b.onclick = () => {
       zoom({ nodes: 0.55, titles: 1, detail: 1.25 }[b.dataset.level] / z)
-      if (scene.width * z < view.clientWidth - 60) x = (view.clientWidth - scene.width * z) / 2
-      if (scene.height * z < view.clientHeight - 60) y = (view.clientHeight - scene.height * z) / 2
+      if (scene.width * z < view.clientWidth - 60)
+        x = (view.clientWidth - scene.width * z) / 2 - scene.left * z
+      if (scene.height * z < view.clientHeight - 60)
+        y = (view.clientHeight - scene.height * z) / 2 - scene.top * z
       transform()
     }
   $('locate').onclick = () => {
@@ -181,6 +243,7 @@ export function createMap({ $, view, surface, folded, render, findActive, notice
     'wheel',
     (e) => {
       e.preventDefault()
+      if (view.classList.contains('movingTree')) return
       const box = view.getBoundingClientRect()
       zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top)
     },

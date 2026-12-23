@@ -33,8 +33,11 @@ export async function mount(win, side, html, css) {
   const prefs = await api.storage.local.get(widthKey)
   const space = pageSpace()
   let width = clamp(prefs[widthKey] || defaultWidth),
+    manualWidth = width,
+    autoSizing = false,
     stop,
-    held = false
+    held = false,
+    locked = true
   grip.setAttribute('aria-valuemin', MIN)
   grip.setAttribute('aria-valuemax', MAX)
   function resize() {
@@ -49,11 +52,35 @@ export async function mount(win, side, html, css) {
     grip.setAttribute('aria-valuenow', size)
     space.reserve(side, size, held)
   }
+  function lock(value) {
+    locked = value
+    grip.setAttribute('aria-disabled', locked)
+    grip.title = locked
+      ? 'Width locked · Click Lock to resize'
+      : 'Drag to resize · Double-click for compact view'
+    grip.tabIndex = locked ? -1 : 0
+    if (locked) held = false
+  }
+  lock(true)
+  function fit(value) {
+    if (held || locked) return
+    autoSizing = true
+    width = clamp(value)
+    resize()
+  }
+  function restore() {
+    if (held || locked || !autoSizing) return
+    autoSizing = false
+    width = manualWidth
+    resize()
+  }
   function save() {
+    manualWidth = width
+    autoSizing = false
     api.storage.local.set({ [widthKey]: width })
   }
   grip.onpointerdown = (e) => {
-    if (!e.isTrusted || e.button !== 0) return
+    if (locked || !e.isTrusted || e.button !== 0) return
     held = true
     grip.setPointerCapture(e.pointerId)
     e.preventDefault()
@@ -64,16 +91,19 @@ export async function mount(win, side, html, css) {
     resize()
   }
   grip.onlostpointercapture = () => {
+    if (!held) return
     held = false
     resize()
     save()
   }
   grip.ondblclick = () => {
+    if (locked) return
     width = width < 170 ? 282 : MIN
     resize()
     save()
   }
   grip.onkeydown = (e) => {
+    if (locked) return
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
     e.preventDefault()
     width = clamp(width + ((e.key === 'ArrowLeft') === (side === 'left') ? -16 : 16))
@@ -82,7 +112,9 @@ export async function mount(win, side, html, css) {
   }
   const changed = (c, area) => {
     if (area === 'local' && c[widthKey] && !held) {
-      width = clamp(c[widthKey].newValue || defaultWidth)
+      manualWidth = clamp(c[widthKey].newValue || defaultWidth)
+      if (autoSizing || locked) return
+      width = manualWidth
       resize()
     }
   }
@@ -128,7 +160,7 @@ export async function mount(win, side, html, css) {
     window.addEventListener('pagehide', close)
     api.runtime.onMessage.addListener(receive)
     api.storage.onChanged.addListener(changed)
-    stop = await start(root, win)
+    stop = await start(root, win, { lock, fit, restore })
   } catch (e) {
     close()
     throw e

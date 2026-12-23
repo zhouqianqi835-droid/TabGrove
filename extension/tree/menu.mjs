@@ -1,7 +1,7 @@
 import { el, button, pathText } from '../shared/dom.mjs'
 import { actionFor } from '../shortcuts/bindings.mjs'
 
-export function createNodeMenu({ $, act, send, notice, getOptions, getStyles, folded, toggle }) {
+export function createNodeMenu({ $, act, send, notice, getOptions, getStyles, arrange, folded, toggle }) {
   const menu = $('nodeMenu')
   let menuId
 
@@ -22,6 +22,11 @@ export function createNodeMenu({ $, act, send, notice, getOptions, getStyles, fo
       act(op, node)
     }
     $('visit').onclick = run('jump')
+    $('detachBranch').hidden = !arrange || node.parent === null
+    $('detachBranch').onclick = () => {
+      menu.close()
+      arrange({ action: 'reparent', id: node.id, tab: node.tab, parent: node.parent, target: null })
+    }
     for (const [id, op] of Object.entries({
       detach: 'forget',
       remove: 'close',

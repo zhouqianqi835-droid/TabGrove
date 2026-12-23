@@ -4,12 +4,12 @@ Track where your tabs came from while exploring a web page or a local HTML app. 
 
 ## Firefox desktop
 
-Run `python tools/build_firefox.py` with Python 3. The resulting ZIP in `dist/` contains the Firefox manifest and readable source. It targets Firefox 142 or later. The release for Chrome and Edge still uses the original [extension](extension) folder.
+Run `python tools/build_firefox.py` with Python 3. The `-firefox.zip` in `dist/` contains the Firefox manifest and readable source. The matching `-source.zip` includes the original manifest, build script and reviewer instructions. It targets Firefox 142 or later. The release for Chrome and Edge still uses the original [extension](extension) folder.
 
 1. Open `about:debugging#/runtime/this-firefox` in Firefox. Select **Load Temporary Add-on** and choose the generated ZIP. This installation lasts until Firefox restarts.
 2. Open [the local Firefox test](tests/firefox.html) in Firefox. Track the tab with **Alt+Shift+G**, middle-click a link, then open the map with **Alt+Shift+M**. Enable file access in the add-on permissions if Firefox prompts for it.
 3. In your browsing window select **TabGrove** in Firefox's sidebar menu or press **Alt+Shift+J**. Firefox controls its position, just like its History sidebar.
-4. For a permanent install, sign in to the [Mozilla Developer Hub](https://addons.mozilla.org/developers/), choose **Submit a New Add-on** and select **On your own** for unlisted distribution. Submit the ZIP, then download the signed XPI after approval. Install that XPI from the gear menu in `about:addons`.
+4. For a permanent install, sign in to the [Mozilla Developer Hub](https://addons.mozilla.org/developers/), choose **Submit a New Add-on** and select **On your own** for unlisted distribution. For an update, open TabGrove under **My Add-ons** and use **Upload a New Version**. Submit the `-firefox.zip` as the add-on and the `-source.zip` when asked for sources. Download the signed XPI after approval. Install that XPI from the gear menu in `about:addons`.
 
 TabGrove keeps the live tree and settings locally. The Firefox package uses browser-provided opener relationships. It does not include BranchClick or the optional Chromium Open Anyway handoff.
 
@@ -41,6 +41,29 @@ Select a website or a local HTML file, then open **Appearance** in the map or si
 - **◎** finds the active tab, expanding its ancestors. Press again to cycle through other windows. Single-child chains run straight down so long branches stay visible.
 
 Closing the in-page sidebar removes the temporary layout rules. Choose **Native** if a site calculates its layout from the browser viewport and content overlaps. In Firefox, use the browser sidebar menu or **Alt+Shift+J** from a browsing window to open Native. Press the shortcut again when switching between websites and local files if needed.
+
+## Arrange trees
+
+- In the **map**, drag the six-dot grip beside a root to move that whole tree. Use the arrow keys on a focused grip for smaller moves. Use **Fit** if a tree moves off screen.
+- To change a branch's parent, drag its title or circle onto another node in the map. A green outline marks a valid target. A branch cannot be dropped on itself or its descendants. To detach, drag to the strip above the map or right-click the node and select **Detach as new tree**. Its descendants come with it, including folded ones.
+- In the **sidebar**, drag the divider with the six dots to reorder whole trees. Branch relationships can only be changed in the map.
+- **Reset layout** restores positions in the current view. Moved branches keep their new parents. These changes affect the current tracking session only.
+
+## Auto and Lock
+
+Both start off. Click a button to override it for the active tab. Right-click either button to edit its defaults. Each sidebar follows the active tab in its own window. The map buttons apply to the last focused browser window.
+
+**Auto** reveals the active path and fits its tree on activation. It starts from your chosen detail level. If the tree needs more room it tries shorter titles and then circles. If even the circles cannot all fit, it centers the active tab as far as scrolling permits. The temporary adjustment preserves your saved preference.
+
+**Lock** freezes the custom sidebar width, including drag, double-click, arrow keys and automatic sizing. Auto can still scroll and change detail. Left and Right widths are limited to 48–520 px and capped at 68% of the window where possible. Native sidebar width always belongs to the browser.
+
+| Priority | Setting | Applies to |
+| --- | --- | --- |
+| Highest | Choice on this page | The current tab until closed, including navigation |
+| Middle | Inheritance default | New tracked children of this tab, copied when opened and passed down until changed |
+| Lowest | Global default | All tabs without a more specific setting, saved across sessions |
+
+**Default** clears the override at that level. Changing a parent’s inheritance rule leaves existing children alone. Moving a branch preserves the rules those tabs already received.
 
 ## Subtrees and shortcuts
 

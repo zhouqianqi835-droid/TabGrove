@@ -137,6 +137,7 @@ export function createShortcuts({
     if (
       !state ||
       $('controls').open ||
+      $('sidebarRules').open ||
       settings.open ||
       $('confirm').open ||
       e.target.matches?.('input,select,textarea')

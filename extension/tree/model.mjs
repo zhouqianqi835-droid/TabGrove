@@ -28,6 +28,23 @@ export function drop(tree, tab) {
   }
   tree.nodes = tree.nodes.filter((x) => x !== node)
 }
+// Reconcile a batch of actual closures in one pass. Surviving direct children
+// become roots if a browser leave prompt interrupted part of the operation.
+export function dropClosed(tree, closed) {
+  const removed = new Set()
+  tree.nodes = tree.nodes.filter((node) => {
+    if (closed.has(node.tab)) {
+      removed.add(node.id)
+      return false
+    }
+    if (removed.has(node.parent)) {
+      node.parent = null
+      node.orphan = true
+    }
+    return true
+  })
+}
+
 export function handoff(tree, live, copy, label) {
   const source = byTab(tree, live)
   if (!source || live === copy) return

@@ -1,6 +1,6 @@
 // This is the final validation boundary for actions from the map and both sidebars.
 import { controls, featureNames } from '../shortcuts/bindings.mjs'
-import { children, drop, signature, subtree } from './model.mjs'
+import { children, drop, dropClosed, signature, subtree } from './model.mjs'
 
 export function createNodeActions({ tabs, storage, read, change, refresh, jump, guard }) {
   async function changeBranch(request, tree, node) {
@@ -20,7 +20,7 @@ export function createNodeActions({ tabs, storage, read, change, refresh, jump, 
     } finally {
       const live = new Set((await tabs.query({})).map((t) => t.id))
       await change((tree) => {
-        for (const id of ids) if (!live.has(id)) drop(tree, id)
+        dropClosed(tree, new Set([...ids].filter((id) => !live.has(id))))
       })
       await Promise.all(guarded.filter((item) => live.has(item.tab)).map((item) => guard(item.tab, true)))
     }

@@ -1,4 +1,4 @@
-"""Build a readable, unsigned Firefox package from the shared extension source."""
+"""Build the unsigned Firefox add-on and the matching Mozilla reviewer archive."""
 from pathlib import Path
 import json
 import zipfile
@@ -9,7 +9,7 @@ SOURCE = ROOT / 'extension'
 # Keep worker-only code, extension pages and static assets private.
 PRIVATE_FILES = (
     'worker.js', 'tree/actions.mjs', 'tree/guard.js',
-    'sidebar/background.mjs', 'sidebar/dock.mjs',
+    'sidebar/background.mjs', 'sidebar/dock.mjs', 'sidebar/preferences.mjs',
     'panel.html', 'start.js', 'style.css',
     'tree/tree.css', 'map/map.css', 'appearance/appearance.css',
     'sidebar/sidebar.css', 'shortcuts/shortcuts.css',
@@ -54,6 +54,44 @@ def build():
         assert archive.testzip() is None
         assert all(archive.read(name) == data for name, data in entries.items())
     print(target)
+
+    # Mozilla reviewers need the original Chromium manifest and the generator.
+    source = out / f"TabGrove-{manifest['version']}-source.zip"
+    with zipfile.ZipFile(source, 'w') as archive:
+        for name in sorted(entries):
+            archive.writestr(zipfile.ZipInfo('extension/' + name), (SOURCE / name).read_bytes(),
+                             compress_type=zipfile.ZIP_DEFLATED)
+        archive.writestr('tools/build_firefox.py', Path(__file__).read_bytes())
+        archive.writestr('README.md', REVIEW_INSTRUCTIONS)
+    print(source)
+
+
+REVIEW_INSTRUCTIONS = """# Build TabGrove for Firefox desktop
+
+Extract this archive to a writable directory on Windows, macOS or Linux.
+The only dependency is Python 3.9 or newer with its standard library.
+No third-party modules, browser software or network connection are required to build.
+
+## Install Python if necessary
+
+- Windows. Use the installer at https://www.python.org/downloads/windows/ and enable
+  adding Python to PATH. Open a new terminal and run `python --version`.
+- macOS. Run the installer from https://www.python.org/downloads/macos/ and
+  check the installation in Terminal with `python3 --version`.
+- Ubuntu or Debian. Run `sudo apt update` then `sudo apt install python3` and
+  check the version with `python3 --version`.
+
+## Reproduce the add-on
+
+1. Open a terminal in the extracted directory containing extension/ and tools/.
+2. On Windows run `python tools/build_firefox.py`. On Linux or macOS run
+   `python3 tools/build_firefox.py`.
+3. Compare the contents of dist/TabGrove-<version>-firefox.zip with the submission.
+   The additional -source.zip is for review only.
+
+The script converts the Chromium manifest to the Firefox manifest and copies all
+other add-on files unchanged. No JavaScript or CSS is bundled or minified.
+"""
 
 
 if __name__ == '__main__':

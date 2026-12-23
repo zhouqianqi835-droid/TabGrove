@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.4.3** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+**Version 0.5.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
 
 ## Firefox packaging
 
@@ -21,6 +21,12 @@ The primary use case is browsing AI-generated standalone HTML files. Many button
 ## Source map
 
 Use the [feature guide](ARCHITECTURE.md) to find the right module and test for a change. Both builds share the same source in [extension](extension). The browser starts [worker.js](extension/worker.js) for tab events. The map and both sidebar types start [panel.js](extension/panel.js) for the interface.
+
+## Focus and arrangement
+
+Tree positions and sidebar order are independent session metadata on the root. Map-only reparenting validates the source, old parent and destination, rejects cycles and moves the full branch after its new parent in storage. This preserves the parent-first invariant. Fit includes negative positions. Map layout measures iteratively so a deep path does not exhaust the call stack.
+
+Auto uses the current tab for the sidebar's own window. It reveals folded ancestors and adjusts temporary density to the measured available height. Only in-page sidebars can change or lock width. The lock overrides width fitting. Automatic sizing never replaces the saved manual width. The worker stores global defaults in local storage and page, inherited and child rules in session storage keyed by tab ID.
 
 ## State and event ordering
 

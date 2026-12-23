@@ -193,3 +193,19 @@ main.panning * {
   cursor: grabbing !important;
   user-select: none;
 }
+
+.treeGrip {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.movingTree,
+.movingTree * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+#resetLayout {
+  font-size: 12px;
+  padding: 4px 7px;
+  color: var(--green);
+}
