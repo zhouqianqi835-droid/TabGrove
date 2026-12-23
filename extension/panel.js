@@ -103,12 +103,13 @@ async function act(op,n={},confirmed){
 }
 $('track').onclick=()=>act('track',{tab:state.current})
 $('map').onclick=()=>act('map')
-let colors=palette('Grove'),side='native',options=controls(),density=1
+let colors=palette('Grove'),options=controls(),density=1
+const sides={sidebarSide:'native',webSide:'native'}
 const settings=$('settings')
 $('version').textContent='v'+api.runtime.getManifest().version
-$('positionInfo').textContent=firefox
-  ? 'Websites use the Firefox sidebar. In your browsing window select TabGrove from the sidebar menu or use the sidebar shortcut.'
-  : 'Websites use the browser sidebar. Drag its divider to resize. In Chrome, choose the side in Settings → Appearance.'
+$('nativeInfo').textContent=firefox
+  ? 'Native uses Firefox’s sidebar. Open it from the Firefox sidebar menu or with the sidebar shortcut.'
+  : 'Native uses the browser’s width and position. Choose it if a site’s layout looks wrong.'
 function applyColors(){
   for(const key of Object.keys(fields)){
     container.style.setProperty('--c-'+key,colors[key])
@@ -123,17 +124,21 @@ function saveColors(next){
   applyColors()
   api.storage.local.set({colors}).catch(e=>notice(e.message))
 }
-function effectiveSide(){
-  return state?.file && state.fileAccess ? side : 'native'
-}
-function setPosition(value){
-  side=value
+const sideKey=()=>state?.file?'sidebarSide':'webSide'
+const canEmbed=()=>state?.eligible && (!state.file || state.fileAccess)
+const effectiveSide=()=>canEmbed()?sides[sideKey()]:'native'
+function showPositions(){
   const placement=effectiveSide()
-  const native=placement==='native'
-  for(const id of ['left','right','native'])$(id).setAttribute('aria-pressed',side===id)
-  $('showSide').textContent=native?'Open browser sidebar':'Open '+placement+' sidebar for this file'
-  if(firefox && native)$('showSide').textContent=isMap?'Return to Firefox':embedded?'Close in-page sidebar':'Keep native sidebar'
-  if(firefox && isMap)$('sidebar').textContent=native?'Sidebar options':'Sidebar'
+  $('positionTitle').textContent=state?.file?'Sidebar for local files':'Sidebar for websites'
+  $('positionInfo').textContent=canEmbed()
+    ? 'Choose Left or Right to open a resizable sidebar. Drag the inner edge to 48 px or double-click it to switch widths.'
+    : state?.file?'Enable file URL access in the extension’s details to use Left or Right.'
+    :'Switch to a website or local HTML file to use Left or Right.'
+  for(const id of ['left','right','native']){
+    $(id).setAttribute('aria-pressed',placement===id)
+    $(id).disabled=id!=='native' && !canEmbed()
+  }
+  if(firefox && isMap)$('sidebar').textContent=placement==='native'?'Sidebar options':'Sidebar'
 }
 for(const [key,title] of Object.entries(fields)){
   const label=el('label','swatch',title),input=el('input')
@@ -146,16 +151,20 @@ for(const [name,values] of Object.entries(palettes)){
   for(const c of values.slice(0,3)){const sw=el('i');sw.style.background=c;b.append(sw)}
   $('presets').append(b)
 }
-const prefs=await api.storage.local.get(['colors','sidebarSide','controls','density'])
+const prefs=await api.storage.local.get(['colors','sidebarSide','webSide','controls','density'])
 options=controls(prefs.controls)
 density=prefs.density??1
 colors={...colors,...prefs.colors}
 applyColors()
-setPosition(prefs.sidebarSide||'native')
+for(const k of Object.keys(sides))sides[k]=prefs[k]||'native'
+showPositions()
 function onPreferences(changes,area){
   if(area!=='local') return
   if(changes.colors){colors=changes.colors.newValue||palette('Grove');applyColors()}
-  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'native')
+  for(const k of Object.keys(sides))if(changes[k]){
+    sides[k]=changes[k].newValue||'native'
+    showPositions()
+  }
   if(changes.density)density=changes.density.newValue??1
   if(changes.controls){
     options=controls(changes.controls.newValue)
@@ -165,24 +174,22 @@ function onPreferences(changes,area){
   if(state && (changes.density||changes.controls))render()
 }
 api.storage.onChanged.addListener(onPreferences)
-for(const id of ['left','right','native']) $(id).onclick=()=>{
-  setPosition(id)
-  api.storage.local.set({sidebarSide:id}).catch(e=>notice(e.message))
-}
+for(const id of ['left','right','native']) $(id).onclick=()=>openSidebar(id)
 $('appearance').onclick=()=>settings.showModal()
 $('done').onclick=()=>settings.close()
 $('resetColors').onclick=()=>saveColors(palette('Grove'))
-$('showSide').onclick=$('sidebar').onclick=async()=>{
-  const placement=effectiveSide()
+$('sidebar').onclick=()=>openSidebar(effectiveSide())
+async function openSidebar(placement){
   if(firefox && isMap && placement==='native' && !settings.open)return settings.showModal()
   settings.close()
   if(!state?.browser)return notice('Select a browser window first.')
   try {
     if(placement!=='native'){
-      const opening=send('rail',{win:state.browser,side:placement})
+      const opening=send('rail',{win:state.browser,side:placement,file:!!state.file})
       if(firefox && !isMap && !embedded)api.sidebarAction.close().catch(()=>{})
       return await opening
     }
+    if(canEmbed())api.storage.local.set({[sideKey()]:'native'}).catch(e=>notice(e.message))
     if(firefox){
       if(embedded)return await send('undock')
       if(!isMap)await api.sidebarAction.open()
@@ -368,7 +375,7 @@ function toggle(id){
 }
 function render(){
   const {nodes,current,eligible,file,fileAccess}=state
-  setPosition(side)
+  showPositions()
   styles=colorsFor(nodes,colors)
   const mode=level(z)
   const narrow=!isMap && container.clientWidth<186

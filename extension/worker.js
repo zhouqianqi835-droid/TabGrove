@@ -115,10 +115,12 @@ async function jump(tab) {
   if (w.state==='minimized') await windows.update(w.id,{state:'normal'})
   await windows.update(w.id,{focused:true})
 }
-let preferredSide
-const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'native'})
+const preferred={}
+const preferencesReady=storage.local.get(['sidebarSide','webSide']).then(p=>{
+  for(const k of ['sidebarSide','webSide'])preferred[k]=p[k]||'native'
+})
 storage.onChanged.addListener((delta,area)=>{
-  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'native'
+  if(area==='local')for(const k of ['sidebarSide','webSide'])if(delta[k])preferred[k]=delta[k].newValue||'native'
 })
 // A native panel owns its window, independent of navigations and tab switches.
 const panels=new Set()
@@ -140,12 +142,14 @@ api.commands.onCommand.addListener((command,tab)=>{
     const fallback=()=>serial(openMap)
     if(tab.url?.startsWith(localUI))return browsingWindow().then(host=>
       firefox?windows.update(host,{focused:true}):toggleNative(host)).catch(fallback)
-    if(!tab.url?.startsWith('file:') || preferredSide==='native' || panels.has(tab.windowId))
+    const file=tab.url?.startsWith('file:')
+    const key=file?'sidebarSide':'webSide'
+    if(!allowed(tab) || preferred[key]==='native' || panels.has(tab.windowId))
       return toggleNative(tab.windowId).catch(fallback)
     return preferencesReady.then(()=>{
       const host=tab.windowId
-      if(preferredSide==='native')return toggleNative(host)
-      return serial(async()=>await hasRail(host)?hideRail(host):openRail(host,preferredSide),ignore)
+      if(preferred[key]==='native')return toggleNative(host)
+      return serial(async()=> (await hasRail(host))?.file===file?hideRail(host):openRail(host,preferred[key],file),ignore)
     }).catch(fallback)
   }
   if (command==='map') return serial(openMap)
@@ -182,7 +186,7 @@ async function snapshot(win) {
 }
 async function handle(m) {
   if (m.op==='state') return snapshot(m.win)
-  if (m.op==='rail') return openRail(m.win,m.side)
+  if (m.op==='rail') return openRail(m.win,m.side,m.file)
   if (m.op==='undock') return hideRail(m.win)
   if (m.op==='shortcuts') {
     if(firefox)return api.commands.openShortcutSettings()
@@ -250,7 +254,7 @@ async function handle(m) {
 runtime.onMessage.addListener((m,sender,reply)=>{
   if (sender.id!==runtime.id || !m?.op || m.op==='changed') return
   const fromUI=sender.url?.startsWith(localUI)
-  if(!fromUI && (!sender.tab?.url?.startsWith('file:') || sender.frameId!==0 || !allowed(sender.tab)))return
+  if(!fromUI && (sender.frameId!==0 || !allowed(sender.tab)))return
   if(!fromUI && m.op==='native' && !firefox){
     api.sidePanel.open({windowId:sender.tab.windowId}).then(()=>serial(()=>hideRail(sender.tab.windowId)))
       .then(()=>reply({}),error=>reply({error:error.message}))
@@ -258,7 +262,7 @@ runtime.onMessage.addListener((m,sender,reply)=>{
   }
   serial(async()=>{
     if(!fromUI){
-      if(!await hasRail(sender.tab.windowId))throw Error('Sidebar is closed.')
+      if((await hasRail(sender.tab.windowId))?.file!==sender.tab.url.startsWith('file:'))throw Error('Sidebar is closed.')
       m.win=sender.tab.windowId
     }
     return handle(m)

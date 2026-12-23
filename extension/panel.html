@@ -31,12 +31,14 @@
  <button class="exit" id="done" aria-label="Close appearance">×</button>
  <h2 id="appearanceTitle">Appearance <small id="version"></small></h2>
  <button id="controlsButton">Controls &amp; shortcuts →</button>
- <h3>Browser sidebar</h3>
- <p id="positionInfo">Websites use the browser’s built-in sidebar. Drag its divider to resize the page.</p>
- <h3>Local HTML files</h3>
- <div id="positions"><button id="native">Native</button><button id="left">Left</button><button id="right">Right</button></div>
- <p>Left and Right add a narrow panel inside local files only.</p>
- <button id="showSide">Open sidebar</button>
+ <h3 id="positionTitle">Sidebar</h3>
+ <div id="positions" role="group" aria-labelledby="positionTitle">
+  <button id="native" title="Use the browser’s built-in sidebar">Native</button>
+  <button id="left" title="Open a resizable sidebar on the left">Left</button>
+  <button id="right" title="Open a resizable sidebar on the right">Right</button>
+ </div>
+ <p id="positionInfo"></p>
+ <p id="nativeInfo"></p>
  <h3>Tree colors</h3>
  <div id="presets"></div>
  <section id="swatches"></section>

@@ -1,5 +1,7 @@
 const api=globalThis.browser ?? globalThis.chrome
 import {start} from './panel.js'
+const MIN=48,MAX=520
+const clamp=width=>Math.max(MIN,Math.min(MAX,Math.round(width)))
 
 // Root margins reflow ordinary content, but fixed elements and vw lengths
 // resolve against the viewport. Constrain those without reparenting the page
@@ -32,7 +34,8 @@ function pageSpace(){
     }
     pending.clear()
     for(const node of marked)if(!node.isConnected || nodes.has(node))unmark(node)
-    const available=document.documentElement.clientWidth-size
+    const viewport=document.documentElement.clientWidth
+    const available=viewport-size
     const edge=side==='left'?'marginLeft':'marginRight'
     const previous=rules.size
     const updates=[]
@@ -40,13 +43,20 @@ function pageSpace(){
       if(!(node instanceof HTMLElement))continue
       const style=getComputedStyle(node)
       const fixed=style.position==='fixed'
-      const wide=node.offsetWidth>available
+      // Leave intentionally wide scrollers and off-canvas menus alone.
+      const wide=node.offsetWidth>available && (location.protocol==='file:' || node.offsetWidth<=innerWidth+1)
       if(!fixed && !wide)continue
       // A transformed ancestor already positions its own fixed descendants.
       if(fixed && node.offsetParent)continue
-      const inset=fixed?parseFloat(style[edge])||0:0
+      // Fixed elements with auto insets can already follow the root margin.
+      // A second full offset pushes the YouTube and Bilibili mastheads offscreen.
+      const rect=fixed?node.getBoundingClientRect():null
+      const gap=fixed?(side==='left'?rect.left:viewport-rect.right):0
+      const move=fixed && rect.width>0 && gap<size && gap>=-Math.max(1,innerWidth-viewport)
+      if(!move && !wide)continue
+      const inset=move?parseFloat(style[edge])||0:0
       const limit=wide?'box-sizing:border-box!important;min-width:0!important;max-width:min(100%,var(--tabgrove-room))!important;':''
-      const shift=fixed?'margin-'+side+':calc(var(--tabgrove-size) + '+inset+'px)!important;':''
+      const shift=move?'margin-'+side+':calc(var(--tabgrove-size) + '+inset+'px)!important;':''
       updates.push([node,limit+shift])
     }
     // Batch writes after measuring. Never replace a site's inline styles.
@@ -97,7 +107,7 @@ function pageSpace(){
 }
 
 export async function mount(win,side,html,css){
-  if(location.protocol!=='file:')throw Error('Use the native sidebar on websites.')
+  if(!['file:','http:','https:'].includes(location.protocol))throw Error('Use the native sidebar on this page.')
   globalThis.__tabGroveRail?.()
   const host=document.createElement('div')
   const root=host.attachShadow({mode:'closed'})
@@ -117,36 +127,41 @@ export async function mount(win,side,html,css){
   grip.tabIndex=0
   grip.title='Drag to resize · Double-click for compact view'
   root.append(panel,grip)
-  const {railWidth=282}=await api.storage.local.get('railWidth')
+  const local=location.protocol==='file:'
+  const widthKey=local?'railWidth':'webRailWidth'
+  const defaultWidth=local?282:56
+  const prefs=await api.storage.local.get(widthKey)
   const space=pageSpace()
-  let width=railWidth,stop,held=false
+  let width=clamp(prefs[widthKey]||defaultWidth),stop,held=false
+  grip.setAttribute('aria-valuemin',MIN)
+  grip.setAttribute('aria-valuemax',MAX)
   function resize(){
-    const size=Math.max(58,Math.min(width,520,innerWidth*.68))
+    const size=clamp(Math.min(width,innerWidth*.68))
     host.style.cssText='all:initial!important;position:fixed!important;top:0!important;bottom:0!important;'+side+':0!important;width:'+size+'px!important;z-index:2147483646!important;display:block!important;direction:ltr!important;'
-    grip.dataset.side=side
+    panel.dataset.side=grip.dataset.side=side
     grip.setAttribute('aria-valuenow',size)
     space.reserve(side,size,held)
   }
-  function save(){api.storage.local.set({railWidth:width})}
+  function save(){api.storage.local.set({[widthKey]:width})}
   grip.onpointerdown=e=>{
     if(!e.isTrusted||e.button!==0)return
     held=true;grip.setPointerCapture(e.pointerId);e.preventDefault()
   }
   grip.onpointermove=e=>{
     if(!held)return
-    width=Math.max(58,Math.min(520,Math.round(side==='left'?e.clientX:innerWidth-e.clientX)))
+    width=clamp(side==='left'?e.clientX:document.documentElement.clientWidth-e.clientX)
     resize()
   }
   grip.onlostpointercapture=()=>{held=false;resize();save()}
-  grip.ondblclick=()=>{width=width<170?282:64;resize();save()}
+  grip.ondblclick=()=>{width=width<170?282:MIN;resize();save()}
   grip.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight'].includes(e.key))return
     e.preventDefault()
-    width=Math.max(58,Math.min(520,width+((e.key==='ArrowLeft')===(side==='left')?-16:16)))
+    width=clamp(width+((e.key==='ArrowLeft')===(side==='left')?-16:16))
     resize();save()
   }
   const changed=(c,area)=>{
-    if(area==='local' && c.railWidth && !held){width=c.railWidth.newValue||282;resize()}
+    if(area==='local' && c[widthKey] && !held){width=clamp(c[widthKey].newValue||defaultWidth);resize()}
   }
   function receive(m,sender,reply){
     if(sender.id!==api.runtime.id)return

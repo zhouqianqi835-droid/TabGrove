@@ -59,7 +59,6 @@ async function test(){
     for(const side of ['left','right']){
       await map.locator('#appearance').click()
       await map.locator('#'+side).click()
-      await map.locator('#showSide').click()
       await page.waitForTimeout(350)
       await shot(page,side)
       await verify(side==='left'?282:0,side==='left'?width:width-282)
@@ -124,7 +123,7 @@ async function test(){
     await web.goto('https://tabgrove.test/')
     await web.bringToFront()
     await map.locator('#track:enabled').waitFor()
-    await map.waitForFunction(()=>document.querySelector('#showSide').textContent==='Open browser sidebar')
+    await map.waitForFunction(()=>document.querySelector('#native').getAttribute('aria-pressed')==='true')
     const before=await web.evaluate(()=>innerWidth)
     await map.locator('#sidebar').click()
     await web.waitForFunction(width=>innerWidth<width,before)
@@ -137,10 +136,46 @@ async function test(){
     await verifyNative()
     await web.goto('https://tabgrove.test/next')
     await verifyNative()
+    // Switch directly from the real native sidebar. No second Apply step.
+    await map.evaluate(()=>{
+      const sidebar=chrome.extension.getViews().find(v=>!v.location.search)
+      sidebar.document.getElementById('appearance').click()
+      sidebar.document.getElementById('left').click()
+    })
+    await web.waitForFunction(width=>innerWidth===width,before)
+    const checkEdge=async(side,size)=>{
+      await web.waitForFunction(([side,size])=>{
+        const css=getComputedStyle(document.documentElement)
+        const box=document.querySelector('header').getBoundingClientRect()
+        return css.getPropertyValue('margin-'+side)===size+'px' &&
+          box.left===(side==='left'?size:0) && box.right===innerWidth-(side==='right'?size:0)
+      },[side,size])
+    }
+    await checkEdge('left',56)
+    await web.mouse.move(53,310)
+    await web.mouse.down()
+    await web.mouse.move(29,310,{steps:6})
+    await web.mouse.up()
+    await checkEdge('left',48)
+    await shot(web,'web-left')
+    await map.bringToFront()
+    await map.locator('#appearance').click()
+    await shot(map,'placement')
+    await map.locator('#right').click()
+    await checkEdge('right',48)
+    await web.goto('https://tabgrove.test/another')
+    await checkEdge('right',48)
+    await shot(web,'web-right')
+    await map.bringToFront()
+    await map.locator('#appearance').click()
+    await map.locator('#native').click()
+    await web.waitForFunction(width=>innerWidth<width && !document.adoptedStyleSheets.length,before)
+    await verifyNative()
     await w.evaluate(windowId=>chrome.sidePanel.close({windowId}),win)
     await web.waitForFunction(width=>innerWidth===width,before)
     assert.deepEqual(errors,[])
     console.log('PASS native website panel, real viewport resize, navigation and width restoration')
+    console.log('PASS native to narrow left, 48 px minimum, switch to right, navigation and return to native')
   }finally{await ctx.close()}
 }
 test().catch(error=>{console.error(error);process.exitCode=1})

@@ -29,15 +29,18 @@ Open **Appearance** from the map or the palette icon in the sidebar. Pick a pres
 
 Right-click a node or sidebar row to change **This node** or **Whole branch**. A branch colors its incoming line, its node and its descendants. New children inherit it. A node override takes precedence over its inherited color. In the overview, the active ring remains visible. Reset individual overrides in the node menu. They belong to the session tree.
 
-On websites TabGrove always uses the browser's own sidebar. It narrows the actual viewport so sites can respond to the available width. Drag the divider to resize it. Chrome controls placement under **Settings → Appearance**. Sites with a minimum page width can still scroll horizontally in narrow windows.
+Select a website or a local HTML file, then open **Appearance** in the map or sidebar. Click **Left** or **Right** to open the sidebar immediately. TabGrove remembers separate choices for websites and local files. On browser settings pages and other restricted pages, use **Native**.
 
-Local HTML files also default to **Native**. For a narrower layout, choose **Appearance → Local HTML files → Left** or **Right** while on a local file. Drag the inner edge to resize, or double-click it to switch between compact and regular widths. These two modes appear only on local files. When moving to a website, press **Alt+Shift+J** there to open the browser sidebar.
+| Mode | Width and placement |
+| --- | --- |
+| Native (default) | The browser resizes the viewport and controls the side and minimum width. In Chrome, choose the side in Settings → Appearance. |
+| Left or Right | TabGrove makes room inside the page. Drag the inner edge to resize between 48 and 520 px, or double-click to switch between 48 and 282 px. The first width is 56 px on websites and 282 px on files. |
 
 - Hold the **middle mouse button** and drag up or down to scroll the tree. You can also middle-drag the map in any direction.
 - Use **− / +** at the top or **Alt + wheel** to switch between nodes, titles and full titles. Narrow views automatically show nodes. Left-click a node to jump to its tab. Right-click for its name and actions.
 - **◎** finds the active tab, expanding its ancestors. Press again to cycle through other windows. Single-child chains run straight down so long branches stay visible.
 
-Closing the local in-page sidebar removes the temporary layout rules. Choose **Native** for local apps that depend on the actual browser viewport size.
+Closing the in-page sidebar removes the temporary layout rules. Choose **Native** if a site calculates its layout from the browser viewport and content overlaps. In Firefox, use the browser sidebar menu or **Alt+Shift+J** from a browsing window to open Native. Press the shortcut again when switching between websites and local files if needed.
 
 ## Subtrees and shortcuts
 

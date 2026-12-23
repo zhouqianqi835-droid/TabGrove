@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.4.2** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+**Version 0.4.3** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
 
 ## Firefox packaging
 
@@ -45,7 +45,7 @@ The map uses three display levels. Below 75%, left-clicking a circle jumps to it
 
 Global colors, sidebar position, width, detail level and controls live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance and subtree selection use the parent-first ordering of the nodes array.
 
-Websites always use the browser panel API. This changes the viewport without adjusting site elements, including nested fixed headers and video players. TabGrove's parent-tab close warning is independent. The native panel is also the default on local files. Only file URLs allow the optional Left and Right injected panels. Guard this at navigation, installation and mount, including when a previous version saved Left or Right. A native panel takes over the window and dismisses any local file panels. Enable file URL access for local injection.
+Native is the default and changes the actual viewport. Users opt into Left or Right separately on websites and files. Each window's session records the side and whether the source is a file. Check that scope before mounting, including after navigation. Web preferences use `webSide` and `webRailWidth`. Local files retain `sidebarSide` and `railWidth`. The temporary page styles adjust fixed controls only when they overlap the requested edge. Recheck nested fixed headers on YouTube and Bilibili after changing these rules.
 
 A request with a missing node or a mismatched tab ID returns a stale result and refreshes the UI. The worker never retries the action on a different tab. The regression test `node tests/reflow.cjs` uses Playwright's Chrome for Testing with a disposable profile and only TabGrove loaded. Set `SHOTS` to an output directory for screenshots.
 

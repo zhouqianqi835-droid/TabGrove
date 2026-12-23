@@ -94,7 +94,8 @@ body:not(.map) #appearance span{display:none}
 #positions,#presets{display:flex;gap:6px;margin:0 0 10px;justify-content:space-between}
 #positions button,#presets button{flex:1;border:1px solid var(--line);font-size:13px}
 #positions button[aria-pressed=true],#presets button[aria-pressed=true]{background:#e3f4ee;border-color:#127963;color:#095e4f}
-#showSide{margin-top:10px;background:var(--green);color:white;width:100%;font-size:13px}
+#nativeInfo{margin-top:6px}
+#positions button:disabled{opacity:.55;cursor:not-allowed}
 #presets button{display:flex;align-items:center;justify-content:center;padding:9px 4px}
 #presets i{height:16px;width:16px;border-radius:50%;border:1px solid white}
 #presets i+i{margin-left:-4px}
@@ -139,7 +140,9 @@ body:not(.map) #appearance span{display:none}
 #grip[data-side=left]{right:0}
 #grip[data-side=right]{left:0}
 #grip:after{content:"";position:absolute;inset:45% 2px;height:44px;border-radius:3px;background:#648d7b}
-.embedded{padding:0 7px;container-type:inline-size;isolation:isolate}
+.embedded{container-type:inline-size;isolation:isolate}
+.embedded[data-side=left]{padding-right:7px}
+.embedded[data-side=right]{padding-left:7px}
 .embedded header{padding:8px 4px;gap:5px;flex-wrap:wrap}
 .embedded .brand{font-size:16px;gap:6px}
 .embedded .brand svg{width:26px}
@@ -162,7 +165,8 @@ body:not(.map) #appearance span{display:none}
 .slim #map span,.slim #track:before{font-size:17px;margin:0}
 .slim #track:before{content:"+"}
 .slim #track:disabled:before{content:"✓"}
-.slim #viewport{padding-inline:3px}
+.slim #viewport{padding-inline:3px;scrollbar-width:none}
+.slim #appearance,.slim #here{width:32px;justify-content:center;padding:4px}
 .slim #surface{width:100%}
 [data-density] #surface{padding:4px 0}
 #controls{max-height:92vh;overflow:auto;overscroll-behavior:contain}

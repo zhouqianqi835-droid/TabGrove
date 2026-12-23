@@ -75,7 +75,7 @@ test('Firefox background works without Chromium APIs and keeps the browsing wind
   browser.storage.onChanged.emit({sidebarSide:{newValue:'left'}},'local')
   browser.commands.onCommand.emit('sidebar',pages[0])
   assert.equal(nativeToggles,2,'website uses the Firefox sidebar even with Left saved for files')
-  await assert.rejects(send('rail',{win:2,side:'left'}),/browser sidebar/)
+  await assert.rejects(send('rail',{win:2,side:'left',file:true}),/page changed/)
   await send('shortcuts')
   assert.equal(shortcutEditor,true)
   const branch=await send('forgetTree',{tab:2,id:1})
