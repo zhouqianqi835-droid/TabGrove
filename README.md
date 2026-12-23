@@ -12,6 +12,14 @@ Track where your tabs came from while exploring a web page or a local HTML app. 
 
 After updating, reload the extension once on the Extensions page. Reloading clears the session tree and leaves the browser tabs open. If a shortcut is unassigned, set it under `edge://extensions/shortcuts` or `chrome://extensions/shortcuts`.
 
+## Colors and sidebar position
+
+Open **Appearance** from the map or the palette icon in the sidebar. Pick a preset or choose separate colors for branch lines, nodes, active tabs, orphans and the map background. These preferences are saved locally.
+
+Right-click a node or sidebar row to change **This node** or **Whole branch**. A branch colors its incoming line, its node and its descendants. New children inherit it. A node override takes precedence over its inherited color. In the overview, the active ring remains visible. Reset individual overrides in the node menu. They belong to the session tree.
+
+Choose **Left → Open left sidebar** to put a narrow companion window beside Edge. This uses part of the current browser window, which must be at least 820 pixels wide and outside full screen. Close the companion to restore the original bounds. Manually moved or resized browser windows keep their new bounds. Close the companion before reloading TabGrove. Choose **Edge sidebar → Open browser sidebar** for the native panel. The Sidebar button and Alt+Shift+J reuse the saved choice.
+
 ## Map detail
 
 Zoom with the wheel or choose a preset at the top. **Find active** centers each active tracked tab in turn, expanding its ancestors if needed.

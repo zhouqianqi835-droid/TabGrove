@@ -4,6 +4,7 @@
 <body>
 <header>
  <div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#106757"/><path d="M11 9v13q0 4 4 4h8M11 16h8q4 0 4-4V9" stroke="#ebffed" stroke-width="2"/><circle cx="11" cy="9" r="3" fill="#d2ed7c"/><circle cx="23" cy="9" r="3" fill="#fff"/><circle cx="23" cy="26" r="3" fill="#fff"/></svg>TabGrove</div>
+ <button id="appearance" class="outline" aria-label="Appearance" title="Colors and sidebar position"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 3-2 4-4 4h-2c-2 0-3 1.5-2 3s0 3-2 3Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="10" r="1"/><circle cx="8" cy="15" r="1"/></svg><span>Appearance</span></button>
  <button id="map" class="outline" title="Alt+Shift+M">Tree map <span>↗</span></button>
  <button id="sidebar" class="outline" title="Open in your browser window (Alt+Shift+J)">Sidebar</button>
  <button id="full" class="outline">Full screen</button>
@@ -24,9 +25,23 @@
 <footer><span class="dot"></span>Active in window <span class="orphanKey">◇</span> Orphan
  <button id="locate" class="outline">Find active</button>
  <div id="zooms"><button id="out" title="Zoom out">−</button><output id="scale"></output><button id="in" title="Zoom in">+</button><button id="fit">Fit</button></div></footer>
+<dialog id="settings" aria-labelledby="appearanceTitle">
+ <button class="exit" id="done" aria-label="Close appearance">×</button>
+ <h2 id="appearanceTitle">Appearance</h2>
+ <h3>Sidebar position</h3>
+ <div id="positions"><button id="left">Left</button><button id="native">Edge sidebar</button></div>
+ <p id="positionInfo">Left places a separate window beside your browser. Closing it restores your previous layout.</p>
+ <button id="showSide">Open sidebar</button>
+ <h3>Tree colors</h3>
+ <div id="presets"></div>
+ <section id="swatches"></section>
+ <button id="resetColors">Reset colors</button>
+ <p>Right-click a tab in the tree to color just that node or its branch.</p>
+</dialog>
 <dialog id="nodeMenu" aria-labelledby="nodeTitle">
  <button id="dismiss" aria-label="Dismiss">×</button><h2 id="nodeTitle"></h2><p id="nodeInfo"></p>
  <button id="visit">Go to tab</button><button id="toggleBranch">Collapse branch</button>
+ <section id="paint"></section>
  <button id="detach">Stop tracking</button><button id="remove">Close tab</button>
 </dialog>
 <dialog id="confirm"><h2></h2><p></p><div><button id="cancel" autofocus>Cancel</button><button id="accept"></button></div></dialog>

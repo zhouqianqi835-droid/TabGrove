@@ -80,3 +80,48 @@ dialog{border:1px solid var(--line);color:inherit;border-radius:16px;padding:22p
 dialog h2{margin-top:0}dialog::backdrop{background:#0f302e66}dialog div{display:flex;gap:8px;margin-top:22px;justify-content:flex-end}
 #accept{background:#9e4325;color:white}#notice{position:fixed;bottom:48px;left:5%;max-width:90%;background:#173834;color:white;padding:10px 14px;border-radius:9px}
 [hidden]{display:none!important}
+
+/* The same palette applies to the compact tree and every map level. */
+#appearance{display:flex;align-items:center;gap:6px;min-height:32px}
+#appearance span{font-size:12px;margin:0}
+body:not(.map) #appearance span{display:none}
+@media(max-width:500px){#appearance span{display:none}.brand{font-size:16px;gap:5px}header{padding:10px;gap:5px;flex-wrap:wrap}}
+#settings{width:min(340px,95vw);padding:20px;max-height:94vh}
+#settings h3{font-size:13px;margin:18px 0 8px}
+#settings p{font-size:12px;color:var(--muted);line-height:1.5}
+#settings .exit{position:absolute;right:10px;top:9px;font-size:21px}
+#positions,#presets{display:flex;gap:6px;margin:0 0 10px;justify-content:space-between}
+#positions button,#presets button{flex:1;border:1px solid var(--line);font-size:13px}
+#positions button[aria-pressed=true],#presets button[aria-pressed=true]{background:#e3f4ee;border-color:#127963;color:#095e4f}
+#showSide{margin-top:10px;background:var(--green);color:white;width:100%;font-size:13px}
+#presets button{display:flex;align-items:center;justify-content:center;padding:9px 4px}
+#presets i{height:16px;width:16px;border-radius:50%;border:1px solid white}
+#presets i+i{margin-left:-4px}
+.swatch,.paintRow{display:flex;align-items:center;gap:8px;font-weight:500;font-size:13px}
+.swatch{justify-content:space-between;flex:1;cursor:pointer;padding:4px 0}
+.swatch input{border:1px solid #c7d3cf;background:white;border-radius:7px;width:44px;height:27px;padding:2px;cursor:pointer}
+.swatch input::-webkit-color-swatch-wrapper{padding:0}
+.swatch input::-webkit-color-swatch{border:0;border-radius:4px}
+#resetColors{color:var(--green);font-size:13px;margin:5px 0 7px;padding-left:0}
+#paint{margin:8px 0;padding:7px 0;border-block:1px solid var(--line)}
+#nodeMenu .paintRow button.plain{width:auto;margin:0;padding:6px}
+.map main{background-color:var(--c-canvas);background-image:radial-gradient(color-mix(in srgb,var(--c-canvas) 75%,var(--c-line)) 1px,transparent 1px)}
+.children{border-color:var(--branch)}
+.children>.branch>.row:before{border-color:var(--branch)}
+.row,.map main:not([data-level=nodes]) .row{border-color:color-mix(in srgb,var(--node) 60%,white);background:color-mix(in srgb,var(--node) 7%,white)}
+.row:hover,.map main:not([data-level=nodes]) .row:hover{background:color-mix(in srgb,var(--node) 14%,white)}
+.row.active,.map main:not([data-level=nodes]) .row.active{background:color-mix(in srgb,var(--c-active) 12%,white);border-color:var(--c-active)}
+.row.orphan,.map main:not([data-level=nodes]) .row.orphan{border-color:var(--c-orphan)}
+.row.focused,.map main:not([data-level=nodes]) .row.focused{box-shadow:inset 4px 0 var(--c-active),0 0 0 3px color-mix(in srgb,var(--c-active) 16%,transparent)}
+.dot{background:var(--c-active);box-shadow:0 0 0 1px #22333333}
+.orphanKey,.orphanText{color:color-mix(in srgb,var(--c-orphan) 60%,#362313)}
+.node{background:var(--node);color:var(--node-ink);border-color:color-mix(in srgb,var(--node) 75%,#344d44)}
+.node:hover,.node:focus-visible{background:var(--node);outline-color:var(--c-active)}
+.orphan .node{border-color:var(--c-orphan)}
+.containsActive .node{box-shadow:0 0 0 6px color-mix(in srgb,var(--c-active) 40%,white)}
+.active .node{background:var(--c-active);color:var(--active-ink);box-shadow:0 0 0 5px white,0 0 0 9px var(--c-active)}
+.active:not(.orphan) .node{border-color:var(--c-active)}
+.focused .node{box-shadow:0 0 0 5px white,0 0 0 10px var(--c-active),0 0 0 18px color-mix(in srgb,var(--c-active) 18%,transparent)}
+[data-level=nodes] .active .node:after{background:var(--c-active)}
+.tagline:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--node);border:1px solid #25312626}
+.active.customNode .node{background:var(--node);color:var(--node-ink)}

@@ -1,4 +1,5 @@
 import {fresh,byTab,add,drop,handoff,children} from './tree.mjs'
+import {openLeft,removed,undock} from './dock.mjs'
 
 const {tabs, windows, runtime, action, storage} = chrome
 const mapURL = runtime.getURL('panel.html?map')
@@ -70,6 +71,7 @@ tabs.onUpdated.addListener((id,info)=>{
   if (info.title!==undefined || info.url || info.status==='complete') refresh()
 })
 for (const e of [tabs.onActivated,tabs.onAttached,tabs.onDetached,windows.onFocusChanged]) e.addListener(refresh)
+windows.onRemoved.addListener(id=>serial(()=>removed(id)))
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:false}).catch(ignore)
 action.onClicked.addListener(()=>serial(openMap))
 
@@ -84,8 +86,21 @@ async function jump(tab) {
   if (w.state==='minimized') await windows.update(w.id,{state:'normal'})
   await windows.update(w.id,{focused:true})
 }
+let preferredSide='native'
+const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'native'})
+storage.onChanged.addListener((delta,area)=>{
+  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'native'
+})
 chrome.commands.onCommand.addListener((command,tab)=>{
-  if (command==='sidebar' && tab) return chrome.sidePanel.open({windowId:tab.windowId}).catch(ignore)
+  if (command==='sidebar' && tab) {
+    preferencesReady.then(async()=>{
+      const host=tab.url?.startsWith(localUI) ? (await windows.getLastFocused({windowTypes:['normal']})).id : tab.windowId
+      if(preferredSide==='left') return serial(()=>openLeft(host))
+      await chrome.sidePanel.open({windowId:host})
+      await serial(undock)
+    }).catch(()=>serial(openMap))
+    return
+  }
   if (command==='map') return serial(openMap)
   if (command==='track') return serial(async()=>track(tab || (await tabs.query({active:true,lastFocusedWindow:true}))[0]))
 })
@@ -116,6 +131,8 @@ async function snapshot(win) {
 }
 async function handle(m) {
   if (m.op==='state') return snapshot(m.win)
+  if (m.op==='left') {await openLeft(m.win);return}
+  if (m.op==='undock') return undock()
   if (m.op==='track') {
     const t=await tabs.get(m.tab)
     if (!t.active || t.windowId!==m.win) throw Error('Active tab changed. Try again.')
@@ -124,6 +141,14 @@ async function handle(m) {
   if (m.op==='map') return openMap()
   const s=await read(), n=s.nodes.find(n=>n.id===m.id)
   if (!n || n.tab!==m.tab) throw Error('The tab changed. Select it again.')
+  if (m.op==='paint') {
+    if (!['nodeColor','branchColor'].includes(m.field) || (m.color!==null && !/^#[a-f0-9]{6}$/i.test(m.color))) throw Error('Invalid color.')
+    if (m.color) n[m.field]=m.color
+    else delete n[m.field]
+    await storage.session.set({tree:s})
+    refresh()
+    return
+  }
   if (m.op==='jump') return jump(await tabs.get(n.tab))
   if (m.op==='close' || m.op==='forget') {
     const k=count(s,n)

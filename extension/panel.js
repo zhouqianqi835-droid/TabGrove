@@ -1,8 +1,11 @@
 import {layout,level} from './tree.mjs'
+import {fields,palettes,palette,colorsFor,ink} from './colors.mjs'
+const hostParam=new URLSearchParams(location.search).get('left')
+const isLeft=hostParam!==null
 const $=id=>document.getElementById(id)
 const isMap=location.search==='?map'
 document.body.classList.toggle('map',isMap)
-const win=(await chrome.windows.getCurrent()).id
+const win=isLeft?Number(hostParam):(await chrome.windows.getCurrent()).id
 const view=$('viewport'), surface=$('surface'), folded=new Set()
 let state, scene, initialized=false, timer, noticeTimer, generation=0
 let x=30,y=30,z=1,drag
@@ -57,11 +60,64 @@ async function act(op,n={},confirmed){
 }
 $('track').onclick=()=>act('track',{tab:state.current})
 $('map').onclick=()=>act('map')
-$('sidebar').onclick=async()=>{
+let colors=palette('Grove'),side='native'
+const settings=$('settings')
+function applyColors(){
+  for(const key of Object.keys(fields)){
+    document.documentElement.style.setProperty('--c-'+key,colors[key])
+    $('color-'+key).value=colors[key]
+  }
+  document.documentElement.style.setProperty('--active-ink',ink(colors.active))
+  for(const item of $('presets').children) item.setAttribute('aria-pressed',Object.keys(fields).every(k=>colors[k]===palette(item.title)[k]))
+  if(state) render()
+}
+function saveColors(next){
+  colors=next
+  applyColors()
+  chrome.storage.local.set({colors}).catch(e=>notice(e.message))
+}
+function setPosition(value){
+  side=value
+  $('left').setAttribute('aria-pressed',side==='left')
+  $('native').setAttribute('aria-pressed',side!=='left')
+  $('showSide').textContent=side==='left'?'Open left sidebar':'Open browser sidebar'
+}
+for(const [key,title] of Object.entries(fields)){
+  const label=el('label','swatch',title),input=el('input')
+  input.type='color';input.id='color-'+key
+  input.oninput=()=>saveColors({...colors,[key]:input.value})
+  label.append(input);$('swatches').append(label)
+}
+for(const [name,values] of Object.entries(palettes)){
+  const b=button('', '',name,()=>saveColors(palette(name)))
+  for(const c of values.slice(0,3)){const sw=el('i');sw.style.background=c;b.append(sw)}
+  $('presets').append(b)
+}
+const prefs=await chrome.storage.local.get(['colors','sidebarSide'])
+colors={...colors,...prefs.colors}
+applyColors()
+setPosition(prefs.sidebarSide||'native')
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area!=='local') return
+  if(changes.colors){colors=changes.colors.newValue||palette('Grove');applyColors()}
+  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'native')
+})
+for(const id of ['left','native']) $(id).onclick=()=>{
+  setPosition(id)
+  chrome.storage.local.set({sidebarSide:id}).catch(e=>notice(e.message))
+}
+$('appearance').onclick=()=>settings.showModal()
+$('done').onclick=()=>settings.close()
+$('resetColors').onclick=()=>saveColors(palette('Grove'))
+$('showSide').onclick=$('sidebar').onclick=async()=>{
+  settings.close()
+  if(!state?.browser)return notice('Select a browser window first.')
   try {
+    if(side==='left')return await send('left',{win:state.browser})
     await chrome.sidePanel.open({windowId:state.browser})
     await chrome.windows.update(state.browser,{focused:true})
-  } catch {notice('Open the sidebar with Alt+Shift+J in your browsing window.')}
+    await send('undock')
+  } catch(e) {notice(side==='left'?e.message:'Open the sidebar with Alt+Shift+J in your browsing window.')}
 }
 $('expand').onclick=()=>{folded.clear();render();if(isMap) fit()}
 $('full').onclick=async()=>{
@@ -76,7 +132,7 @@ function pathText(url){
   } catch {return url}
 }
 const menu=$('nodeMenu')
-let menuId, lastFound
+let menuId, lastFound,styles
 function nodeActions(n,k){
   menuId=n.id
   $('nodeTitle').textContent=n.label||n.title
@@ -85,6 +141,21 @@ function nodeActions(n,k){
   $('visit').onclick=run('jump')
   $('detach').onclick=run('forget')
   $('remove').onclick=run('close')
+  if(!menu.open){
+    $('paint').replaceChildren()
+    for(const [field,text] of [['nodeColor','This node'],['branchColor','Whole branch']]){
+      const label=el('label','swatch',text)
+      const input=el('input')
+      input.type='color';input.id=field
+      input.value=field==='nodeColor'?styles.get(n.id).node:styles.get(n.id).line
+      const update=color=>send('paint',{tab:n.tab,id:n.id,field,color}).catch(e=>notice(e.message))
+      input.onchange=()=>update(input.value)
+      label.append(input)
+      const group=el('section','paintRow')
+      group.append(label,button('plain','Reset','Reset '+text.toLowerCase(),async()=>{await update(null);menu.close()}))
+      $('paint').append(group)
+    }
+  }
   $('toggleBranch').hidden=!k
   $('toggleBranch').textContent=folded.has(n.id)?'Expand branch':'Collapse branch'
   $('toggleBranch').onclick=()=>{menu.close();toggle(n.id)}
@@ -100,6 +171,7 @@ function toggle(id){
 }
 function render(){
   const {nodes,current,eligible,file,fileAccess}=state
+  styles=colorsFor(nodes,colors)
   const mode=level(z)
   if(isMap){
     view.dataset.level=mode
@@ -135,7 +207,13 @@ function render(){
   function card(n){
     const row=el('div','row'+(n.active?' active':'')+(n.focused?' focused':'')+(n.orphan?' orphan':''))
     row.dataset.id=n.id
+    const style=styles.get(n.id)
+    row.style.setProperty('--node',style.node)
+    row.style.setProperty('--node-ink',ink(style.node))
+    row.style.setProperty('--branch',style.line)
+    row.classList.toggle('customNode',Boolean(n.nodeColor || style.branch))
     const k=kids.get(n.id)?.length || 0, closed=folded.has(n.id)
+    row.oncontextmenu=e=>{e.preventDefault();nodeActions(n,k)}
     if(isMap && mode==='nodes'){
       const info=[n.label,n.title,'Window '+(windows.indexOf(n.windowId)+1),n.active?'Active':'',n.orphan?'Orphan':''].filter(Boolean).join(' · ')
       const dot=button('node',closed?'+':'',info,()=>nodeActions(n,k))
@@ -169,6 +247,7 @@ function render(){
       b.append(card(n))
       if(kids.has(n.id) && !folded.has(n.id)){
         const group=el('div','children')
+        group.style.setProperty('--branch',styles.get(n.id).line)
         for(const c of kids.get(n.id)) group.append(branch(c))
         b.append(group)
       }
@@ -197,7 +276,7 @@ function render(){
     const p=scene.points.get(a),q=scene.points.get(b),path=document.createElementNS(ns,'path')
     const mid=(p.x+p.w+q.x)/2, start=p.y+p.h/2, end=q.y+q.h/2
     path.setAttribute('d','M'+(p.x+p.w)+' '+start+' C'+mid+' '+start+' '+mid+' '+end+' '+q.x+' '+end)
-    path.setAttribute('fill','none');path.setAttribute('stroke','#90afa3');path.setAttribute('stroke-width','2')
+    path.setAttribute('fill','none');path.setAttribute('stroke',styles.get(b).line);path.setAttribute('stroke-width','2')
     path.setAttribute('vector-effect','non-scaling-stroke')
     links.append(path)
   }

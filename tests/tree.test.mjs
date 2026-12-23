@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {add,byTab,children,fresh,drop,handoff,layout,level} from '../extension/tree.mjs'
+import {colorsFor,ink,palette} from '../extension/colors.mjs'
+
+test('branch colors inherit through new descendants, node overrides stay local',()=>{
+  const s=fresh(),colors=palette('Grove')
+  const root=add(s,1);root.branchColor='#cc4422'
+  const child=add(s,2,1);child.nodeColor='#0033bb'
+  add(s,3,2)
+  let styles=colorsFor(s.nodes,colors)
+  assert.equal(styles.get(2).node,'#0033bb')
+  assert.equal(styles.get(3).node,'#cc4422')
+  assert.equal(styles.get(3).line,'#cc4422')
+  drop(s,1)
+  styles=colorsFor(s.nodes,colors)
+  assert.equal(styles.get(3).line,colors.line)
+  assert.equal(styles.get(2).node,'#0033bb')
+  assert.equal(ink('#ffffff'),'#101514')
+  assert.equal(ink('#000000'),'#ffffff')
+})
 
 test('semantic zoom switches at 75% and 120%',()=>{
   assert.deepEqual([.2,.749,.75,1,1.199,1.2,2].map(level),

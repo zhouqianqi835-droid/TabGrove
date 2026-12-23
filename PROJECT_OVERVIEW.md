@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.2.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
+**Version 0.3.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
 
 ## Purpose and decisions
 
@@ -20,6 +20,8 @@ The primary use case is browsing AI-generated standalone HTML files. Many button
 | [extension/tree.mjs](extension/tree.mjs) | Stable IDs, insertion, removal, handoff and map coordinates |
 | [extension/worker.js](extension/worker.js) | Serializes mutations, consumes browser events, decorates parents, validates actions and returns snapshots |
 | [extension/guard.js](extension/guard.js) | Temporary on-page parent warning and browser leave guard |
+| [extension/dock.mjs](extension/dock.mjs) | Left companion window, recorded browser bounds and conditional restoration on close |
+| [extension/colors.mjs](extension/colors.mjs) | Palette defaults, foreground contrast, node and branch overrides |
 | [extension/panel.html](extension/panel.html), [panel.js](extension/panel.js), [style.css](extension/style.css) | Shared sidebar and map, SVG connections, dialog, zoom, pan and full screen |
 | [integrations/](integrations) | Optional Open Anyway integration. The upstream extension is maintained separately. |
 | [tests/](tests) | Model tests, browser integration test and an artificial HTML fixture |
@@ -33,6 +35,8 @@ Worker event handlers run through one promise queue. Duplicate source events are
 The toolbar icon and Alt+Shift+M open or focus a single map window. The Sidebar button and Alt+Shift+J in a browsing window open the compact view. The map uses the last focused normal window for tracking. The sidebar uses its own window. Find active cycles through active tabs, expands hidden ancestors and centers the selected node.
 
 The map uses three display levels. Below 75%, circles open an action dialog. From 75% to below 120%, cards use a single title line with visible actions. At 120% and above, wrapped text determines each card's height. The layout first measures branch heights, then centers parents over their branch spans. SVG curves join the centers of facing edges. Crossing a threshold preserves the screen position of the node nearest the zoom point. Fit tries single-line titles first and switches to circles for larger trees.
+
+Global colors and sidebar position live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance uses the parent-first ordering of the nodes array. The native Edge panel on the tested installation exposes a side getter only. Left placement uses a separate popup next to a resized browser window. Closing the companion restores the browser if its position and size still match the adjusted bounds. Reloading the extension clears the recorded bounds.
 
 ## Why Open Anyway needs a handoff
 
