@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.4.1** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+**Version 0.4.2** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
 
 ## Firefox packaging
 
@@ -45,7 +45,7 @@ The map uses three display levels. Below 75%, left-clicking a circle jumps to it
 
 Global colors, sidebar position, width, detail level and controls live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance and subtree selection use the parent-first ordering of the nodes array.
 
-Left and Right inject a closed shadow root in the active page and reserve space using an adopted style sheet. The worker tracks open sidebars per window in session storage and mounts them on activation or navigation. Temporary selectors adjust fixed controls and oversized elements, including newly inserted content. Dismissal removes those selectors and the sheet. Use Native on restricted pages and for sites that require a change in the actual browser viewport. For local HTML enable file URL access. Close any pre-0.4 left companion before upgrading.
+Websites always use the browser panel API. This changes the viewport without adjusting site elements, including nested fixed headers and video players. TabGrove's parent-tab close warning is independent. The native panel is also the default on local files. Only file URLs allow the optional Left and Right injected panels. Guard this at navigation, installation and mount, including when a previous version saved Left or Right. A native panel takes over the window and dismisses any local file panels. Enable file URL access for local injection.
 
 A request with a missing node or a mismatched tab ID returns a stale result and refreshes the UI. The worker never retries the action on a different tab. The regression test `node tests/reflow.cjs` uses Playwright's Chrome for Testing with a disposable profile and only TabGrove loaded. Set `SHOTS` to an output directory for screenshots.
 

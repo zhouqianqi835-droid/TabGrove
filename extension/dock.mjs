@@ -1,5 +1,5 @@
 const api=globalThis.browser ?? globalThis.chrome
-// A rail follows the active tab in the selected window. Only inject after opt-in.
+// In-page layout is reserved for local files. Websites use the browser's panel.
 const {tabs,storage,runtime,windows,scripting}=api
 const key=id=>'rail-'+id
 const ignore=()=>{}
@@ -28,7 +28,7 @@ export async function hideRail(win){
 }
 let assets
 async function install(tab,side){
-  if(!tab || tab.incognito || !/^(file|https?):/.test(tab.url||''))throw Error('Select a web page or local file in the browser first.')
+  if(!tab || tab.incognito || !tab.url?.startsWith('file:'))throw Error('The page changed. Open the browser sidebar again.')
   const previous=await tabs.sendMessage(tab.id,{op:'place',side,win:tab.windowId},{frameId:0}).catch(ignore)
   if(!previous){
     assets??=Promise.all(['panel.html','style.css'].map(file=>fetch(runtime.getURL(file)).then(r=>r.text())))
@@ -62,7 +62,7 @@ export async function openRail(win,side){
 }
 export async function syncRail(id,moved=false){
   const tab=await tabs.get(id).catch(ignore)
-  if(!tab)return
+  if(!tab?.url?.startsWith('file:'))return
   const side=await hasRail(tab.windowId)
   if(!side){if(moved)await unmount(id);return}
   if(tab.active && tab.status==='complete') await install(tab,side).catch(ignore)

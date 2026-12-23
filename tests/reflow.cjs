@@ -9,8 +9,8 @@ const base='chrome-extension://alhifcogkpodmmcdebjbmaeblnjkmgbd/panel.html'
 
 async function test(){
   const ctx=await chromium.launchPersistentContext('',{
-    executablePath:chromium.executablePath(),headless:true,
-    args:['--headless=new','--disable-extensions-except='+extension,'--load-extension='+extension,
+    executablePath:chromium.executablePath(),headless:true,viewport:null,
+    args:['--window-size=1440,920','--headless=new','--disable-extensions-except='+extension,'--load-extension='+extension,
           '--no-first-run','--disable-background-networking'],
     ignoreDefaultArgs:['--disable-extensions']
   })
@@ -115,6 +115,32 @@ async function test(){
     assert.equal(child.isClosed(),false)
     assert.deepEqual(errors,[])
     console.log('PASS map left-click jump, right-click menu, stale close rejection')
+    // Serve the same fixture as an ordinary website without using the network.
+    // The saved right-side preference must only apply to local files.
+    await ctx.route('https://tabgrove.test/**',route=>route.fulfill({
+      path:path.resolve(__dirname,'reflow.html'),contentType:'text/html'
+    }))
+    const web=await ctx.newPage()
+    await web.goto('https://tabgrove.test/')
+    await web.bringToFront()
+    await map.locator('#track:enabled').waitFor()
+    await map.waitForFunction(()=>document.querySelector('#showSide').textContent==='Open browser sidebar')
+    const before=await web.evaluate(()=>innerWidth)
+    await map.locator('#sidebar').click()
+    await web.waitForFunction(width=>innerWidth<width,before)
+    const verifyNative=async()=>{
+      assert.equal(await web.evaluate(()=>document.adoptedStyleSheets.length),0)
+      assert.equal(await web.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--tabgrove-size')),'')
+      assert(await web.evaluate(()=>document.querySelector('header').getBoundingClientRect().right===innerWidth))
+      assert.equal(await w.evaluate(async()=>(await chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']})).length),1)
+    }
+    await verifyNative()
+    await web.goto('https://tabgrove.test/next')
+    await verifyNative()
+    await w.evaluate(windowId=>chrome.sidePanel.close({windowId}),win)
+    await web.waitForFunction(width=>innerWidth===width,before)
+    assert.deepEqual(errors,[])
+    console.log('PASS native website panel, real viewport resize, navigation and width restoration')
   }finally{await ctx.close()}
 }
 test().catch(error=>{console.error(error);process.exitCode=1})

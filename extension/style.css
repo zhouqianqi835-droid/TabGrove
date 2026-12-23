@@ -88,6 +88,7 @@ body:not(.map) #appearance span{display:none}
 @media(max-width:500px){#appearance span{display:none}.brand{font-size:16px;gap:5px}header{padding:10px;gap:5px;flex-wrap:wrap}}
 #settings{width:min(340px,95vw);padding:20px;max-height:94vh}
 #settings h3{font-size:13px;margin:18px 0 8px}
+#version{font-size:12px;font-weight:500;color:var(--muted);margin-left:5px}
 #settings p{font-size:12px;color:var(--muted);line-height:1.5}
 #settings .exit{position:absolute;right:10px;top:9px;font-size:21px}
 #positions,#presets{display:flex;gap:6px;margin:0 0 10px;justify-content:space-between}

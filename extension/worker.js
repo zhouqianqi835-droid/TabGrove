@@ -115,31 +115,45 @@ async function jump(tab) {
   if (w.state==='minimized') await windows.update(w.id,{state:'normal'})
   await windows.update(w.id,{focused:true})
 }
-let preferredSide='right'
-const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'right'})
+let preferredSide
+const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'native'})
 storage.onChanged.addListener((delta,area)=>{
-  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'right'
+  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'native'
 })
+// A native panel owns its window, independent of navigations and tab switches.
+const panels=new Set()
+api.sidePanel?.onOpened?.addListener(({windowId})=>{
+  panels.add(windowId)
+  serial(()=>hideRail(windowId))
+})
+api.sidePanel?.onClosed?.addListener(({windowId})=>panels.delete(windowId))
+windows.onRemoved.addListener(id=>panels.delete(id))
+function toggleNative(host){
+  // Call the browser API during the command's user gesture, before storage I/O.
+  if(firefox)return api.sidebarAction.toggle().then(()=>serial(()=>hideRail(host)))
+  if(panels.has(host) && api.sidePanel.close && api.sidePanel.onClosed)
+    return api.sidePanel.close({windowId:host})
+  return api.sidePanel.open({windowId:host}).then(()=>serial(()=>hideRail(host)))
+}
 api.commands.onCommand.addListener((command,tab)=>{
   if (command==='sidebar' && tab) {
-    // Firefox requires a direct user gesture to toggle the native sidebar.
-    if(firefox && preferredSide==='native' && !tab.url?.startsWith(localUI)){
-      api.sidebarAction.toggle().then(()=>serial(()=>hideRail(tab.windowId))).catch(()=>serial(openMap))
-      return
-    }
-    preferencesReady.then(async()=>{
-      const host=tab.url?.startsWith(localUI) ? await browsingWindow() : tab.windowId
-      if(preferredSide!=='native') return serial(async()=>await hasRail(host)?hideRail(host):openRail(host,preferredSide))
-      if(firefox){
-        if(host!==tab.windowId)return windows.update(host,{focused:true})
-        await api.sidebarAction.toggle()
-      }else await api.sidePanel.open({windowId:host})
-      await serial(()=>hideRail(host))
-    }).catch(()=>serial(openMap))
-    return
+    const fallback=()=>serial(openMap)
+    if(tab.url?.startsWith(localUI))return browsingWindow().then(host=>
+      firefox?windows.update(host,{focused:true}):toggleNative(host)).catch(fallback)
+    if(!tab.url?.startsWith('file:') || preferredSide==='native' || panels.has(tab.windowId))
+      return toggleNative(tab.windowId).catch(fallback)
+    return preferencesReady.then(()=>{
+      const host=tab.windowId
+      if(preferredSide==='native')return toggleNative(host)
+      return serial(async()=>await hasRail(host)?hideRail(host):openRail(host,preferredSide),ignore)
+    }).catch(fallback)
   }
   if (command==='map') return serial(openMap)
-  if (command==='track') return serial(async()=>track(tab || (await tabs.query({active:true,lastFocusedWindow:true}))[0]))
+  if (command==='track') return serial(async()=>{
+    const current=tab || (await tabs.query({active:true,lastFocusedWindow:true}))[0]
+    if(allowed(current))await track(current)
+    else await openMap()
+  })
 })
 
 // The user-installed companion is the only ID admitted by externally_connectable.
@@ -236,15 +250,16 @@ async function handle(m) {
 runtime.onMessage.addListener((m,sender,reply)=>{
   if (sender.id!==runtime.id || !m?.op || m.op==='changed') return
   const fromUI=sender.url?.startsWith(localUI)
-  if(!fromUI && (!sender.tab || sender.frameId!==0 || !allowed(sender.tab)))return
+  if(!fromUI && (!sender.tab?.url?.startsWith('file:') || sender.frameId!==0 || !allowed(sender.tab)))return
+  if(!fromUI && m.op==='native' && !firefox){
+    api.sidePanel.open({windowId:sender.tab.windowId}).then(()=>serial(()=>hideRail(sender.tab.windowId)))
+      .then(()=>reply({}),error=>reply({error:error.message}))
+    return true
+  }
   serial(async()=>{
     if(!fromUI){
       if(!await hasRail(sender.tab.windowId))throw Error('Sidebar is closed.')
       m.win=sender.tab.windowId
-      if(m.op==='native' && !firefox){
-        await api.sidePanel.open({windowId:m.win})
-        return hideRail(m.win)
-      }
     }
     return handle(m)
   },ignore).then(data=>reply({data}),error=>reply({error:error.message}))

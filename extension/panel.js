@@ -103,8 +103,12 @@ async function act(op,n={},confirmed){
 }
 $('track').onclick=()=>act('track',{tab:state.current})
 $('map').onclick=()=>act('map')
-let colors=palette('Grove'),side='right',options=controls(),density=1
+let colors=palette('Grove'),side='native',options=controls(),density=1
 const settings=$('settings')
+$('version').textContent='v'+api.runtime.getManifest().version
+$('positionInfo').textContent=firefox
+  ? 'Websites use the Firefox sidebar. In your browsing window select TabGrove from the sidebar menu or use the sidebar shortcut.'
+  : 'Websites use the browser sidebar. Drag its divider to resize. In Chrome, choose the side in Settings → Appearance.'
 function applyColors(){
   for(const key of Object.keys(fields)){
     container.style.setProperty('--c-'+key,colors[key])
@@ -119,15 +123,17 @@ function saveColors(next){
   applyColors()
   api.storage.local.set({colors}).catch(e=>notice(e.message))
 }
+function effectiveSide(){
+  return state?.file && state.fileAccess ? side : 'native'
+}
 function setPosition(value){
   side=value
-  if(firefox)$('positionInfo').textContent=side==='native'
-    ? 'From your browsing window, select TabGrove in Firefox’s sidebar menu or use the sidebar shortcut.'
-    : 'Drag the inner edge to resize. Firefox controls the position of the native sidebar.'
+  const placement=effectiveSide()
+  const native=placement==='native'
   for(const id of ['left','right','native'])$(id).setAttribute('aria-pressed',side===id)
-  $('showSide').textContent=side==='native'?'Open browser sidebar':'Open '+side+' sidebar'
-  if(firefox && side==='native')$('showSide').textContent=isMap?'Return to Firefox':embedded?'Close in-page sidebar':'Keep native sidebar'
-  if(firefox && isMap)$('sidebar').textContent=side==='native'?'Sidebar options':'Sidebar'
+  $('showSide').textContent=native?'Open browser sidebar':'Open '+placement+' sidebar for this file'
+  if(firefox && native)$('showSide').textContent=isMap?'Return to Firefox':embedded?'Close in-page sidebar':'Keep native sidebar'
+  if(firefox && isMap)$('sidebar').textContent=native?'Sidebar options':'Sidebar'
 }
 for(const [key,title] of Object.entries(fields)){
   const label=el('label','swatch',title),input=el('input')
@@ -145,11 +151,11 @@ options=controls(prefs.controls)
 density=prefs.density??1
 colors={...colors,...prefs.colors}
 applyColors()
-setPosition(prefs.sidebarSide||'right')
+setPosition(prefs.sidebarSide||'native')
 function onPreferences(changes,area){
   if(area!=='local') return
   if(changes.colors){colors=changes.colors.newValue||palette('Grove');applyColors()}
-  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'right')
+  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'native')
   if(changes.density)density=changes.density.newValue??1
   if(changes.controls){
     options=controls(changes.controls.newValue)
@@ -167,12 +173,13 @@ $('appearance').onclick=()=>settings.showModal()
 $('done').onclick=()=>settings.close()
 $('resetColors').onclick=()=>saveColors(palette('Grove'))
 $('showSide').onclick=$('sidebar').onclick=async()=>{
-  if(firefox && isMap && side==='native' && !settings.open)return settings.showModal()
+  const placement=effectiveSide()
+  if(firefox && isMap && placement==='native' && !settings.open)return settings.showModal()
   settings.close()
   if(!state?.browser)return notice('Select a browser window first.')
   try {
-    if(side!=='native'){
-      const opening=send('rail',{win:state.browser,side})
+    if(placement!=='native'){
+      const opening=send('rail',{win:state.browser,side:placement})
       if(firefox && !isMap && !embedded)api.sidebarAction.close().catch(()=>{})
       return await opening
     }
@@ -248,7 +255,7 @@ $('controlsButton').onclick=async()=>{
   $('controls').showModal()
   $('keyFeedback').textContent=''
   showControls()
-  commands=await send('commands')
+  try{commands=await send('commands')}catch(e){$('keyFeedback').textContent=e.message}
   showControls()
 }
 $('exitControls').onclick=()=>$('controls').close()
@@ -361,6 +368,7 @@ function toggle(id){
 }
 function render(){
   const {nodes,current,eligible,file,fileAccess}=state
+  setPosition(side)
   styles=colorsFor(nodes,colors)
   const mode=level(z)
   const narrow=!isMap && container.clientWidth<186

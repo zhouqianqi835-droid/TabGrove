@@ -29,11 +29,13 @@
  <div id="zooms"><button id="out" title="Zoom out">−</button><output id="scale"></output><button id="in" title="Zoom in">+</button><button id="fit">Fit</button></div></footer>
 <dialog id="settings" aria-labelledby="appearanceTitle">
  <button class="exit" id="done" aria-label="Close appearance">×</button>
- <h2 id="appearanceTitle">Appearance</h2>
+ <h2 id="appearanceTitle">Appearance <small id="version"></small></h2>
  <button id="controlsButton">Controls &amp; shortcuts →</button>
- <h3>Sidebar position</h3>
- <div id="positions"><button id="left">Left</button><button id="right">Right</button><button id="native">Native</button></div>
- <p id="positionInfo">Drag the inner edge to resize Left or Right. Native uses the browser’s own panel.</p>
+ <h3>Browser sidebar</h3>
+ <p id="positionInfo">Websites use the browser’s built-in sidebar. Drag its divider to resize the page.</p>
+ <h3>Local HTML files</h3>
+ <div id="positions"><button id="native">Native</button><button id="left">Left</button><button id="right">Right</button></div>
+ <p>Left and Right add a narrow panel inside local files only.</p>
  <button id="showSide">Open sidebar</button>
  <h3>Tree colors</h3>
  <div id="presets"></div>

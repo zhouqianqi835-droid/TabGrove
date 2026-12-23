@@ -97,6 +97,7 @@ function pageSpace(){
 }
 
 export async function mount(win,side,html,css){
+  if(location.protocol!=='file:')throw Error('Use the native sidebar on websites.')
   globalThis.__tabGroveRail?.()
   const host=document.createElement('div')
   const root=host.attachShadow({mode:'closed'})
