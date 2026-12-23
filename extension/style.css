@@ -71,7 +71,7 @@ body:not(.map) :is(#full,#zooms,#levels,#locate,#sidebar),.map #map{display:none
 #nodeMenu{max-height:85vh}
 #nodeMenu h2{overflow-wrap:anywhere;margin-right:25px;font-size:17px}
 #nodeInfo{overflow-wrap:anywhere;font-size:13px;color:var(--muted);margin:0 0 16px}
-#nodeMenu button:not(#dismiss){width:100%;text-align:left;margin-top:3px;padding:9px 12px}
+#nodeMenu > button:not(#dismiss){width:100%;text-align:left;margin-top:3px;padding:9px 12px}
 #nodeMenu #visit{background:var(--green);color:white}
 #nodeMenu #remove{color:#a13c24}
 #dismiss{position:absolute;right:10px;top:10px;font-size:20px}

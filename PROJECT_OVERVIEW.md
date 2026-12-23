@@ -1,6 +1,12 @@
 # TabGrove project overview
 
-**Version 0.4.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
+**Version 0.4.1** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+
+## Firefox packaging
+
+[tools/build_firefox.py](tools/build_firefox.py) generates a ZIP with an event page using module scripts, a Firefox sidebar action, a stable Gecko ID and a declaration of no data collection. Keep that ID for updates. The archive omits Chromium's key, sidePanel permission and external companion messaging. No bundler or remote code is used. Mozilla signing is separate from building.
+
+The Firefox background remembers the last focused normal browser window while the map popup has focus. The native sidebar command needs a user gesture in the browsing window. Run `node --test tests/tree.test.mjs tests/firefox.test.mjs` for model and simulated Firefox API checks. Validate the ZIP with Mozilla's `addons-linter`. Use [tests/firefox.html](tests/firefox.html) in a temporary Firefox installation for a live check before signing.
 
 ## Purpose and decisions
 
@@ -35,11 +41,13 @@ Worker event handlers run through one promise queue. Duplicate source events are
 
 The toolbar icon and Alt+Shift+M open or focus a single map window. The Sidebar button and Alt+Shift+J in a browsing window open the compact view. The map uses the last focused normal window for tracking. The sidebar uses its own window. Find active cycles through active tabs, expands hidden ancestors and centers the selected node.
 
-The map uses three display levels. Below 75%, circles open an action dialog. From 75% to below 120%, cards use a single title line with visible actions. At 120% and above, wrapped text determines each card's height. The layout first measures branch heights, then centers parents over their branch spans. SVG curves join the centers of facing edges. Crossing a threshold preserves the screen position of the node nearest the zoom point. Fit tries single-line titles first and switches to circles for larger trees.
+The map uses three display levels. Below 75%, left-clicking a circle jumps to its tab and right-clicking opens the action menu. Compact sidebar nodes work the same way. From 75% to below 120%, cards use a single title line with visible actions. At 120% and above, wrapped text determines each card's height. The layout first measures branch heights, then centers parents over their branch spans. SVG curves join the centers of facing edges. Crossing a threshold preserves the screen position of the node nearest the zoom point. Fit tries single-line titles first and switches to circles for larger trees.
 
 Global colors, sidebar position, width, detail level and controls live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance and subtree selection use the parent-first ordering of the nodes array.
 
-Left and Right inject a closed shadow root in the active page and reserve space using an adopted style sheet. The worker tracks open sidebars per window in session storage and mounts them on activation or navigation. Edge controls its own native panel, which remains available on restricted pages. The in-page modes need site access and may overlap fixed layouts. For local HTML enable file URL access. Close any pre-0.4 left companion before upgrading.
+Left and Right inject a closed shadow root in the active page and reserve space using an adopted style sheet. The worker tracks open sidebars per window in session storage and mounts them on activation or navigation. Temporary selectors adjust fixed controls and oversized elements, including newly inserted content. Dismissal removes those selectors and the sheet. Use Native on restricted pages and for sites that require a change in the actual browser viewport. For local HTML enable file URL access. Close any pre-0.4 left companion before upgrading.
+
+A request with a missing node or a mismatched tab ID returns a stale result and refreshes the UI. The worker never retries the action on a different tab. The regression test `node tests/reflow.cjs` uses Playwright's Chrome for Testing with a disposable profile and only TabGrove loaded. Set `SHOTS` to an output directory for screenshots.
 
 The sidebar uses an iterative depth-first outline. Only forks increase indentation and a width budget caps the offset. Compact mode hides titles automatically below 186 CSS pixels. Middle-drag scrolls the outline or pans the map. The target button cycles through active tabs and expands folded ancestors.
 

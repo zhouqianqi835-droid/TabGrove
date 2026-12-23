@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TabGrove · Start</title>
+<style>
+ body{font:17px/1.55 system-ui,sans-serif;background:#f4f8f5;color:#183d35;max-width:34rem;margin:12vh auto;padding:1rem}
+ small{color:#106757;font-weight:bold} h1{margin:.3rem 0 1rem}
+ a{display:inline-block;background:#106757;color:white;padding:.7rem 1.2rem;border-radius:.6rem;margin:.3rem .4rem .3rem 0}
+ a:focus-visible{outline:3px solid #be690f;outline-offset:3px}
+</style>
+<small>TabGrove / Firefox test</small>
+<h1>Start</h1>
+<p>Press <b>Alt+Shift+G</b> to track this tab. Middle-click either link, then press <b>Alt+Shift+M</b> to see the new branch.</p>
+<a href="?page=Oak">Open Oak</a> <a href="?page=Pine">Open Pine</a>
+<p>Switch to a child tab and middle-click another link to add a level. Only use these test tabs when trying Close subtree.</p>
+<script>
+const name=new URLSearchParams(location.search).get('page')
+if(['Oak','Pine'].includes(name)){
+  document.title='TabGrove · '+name
+  document.querySelector('h1').textContent=name
+  document.querySelector('p').textContent='Middle-click a link to grow this branch. Use Alt+Shift+J to see the sidebar.'
+}
+</script>
+</html>

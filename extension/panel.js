@@ -1,9 +1,11 @@
+const api=globalThis.browser ?? globalThis.chrome
 import {layout,level,outline} from './tree.mjs'
 import {fields,palettes,palette,colorsFor,ink} from './colors.mjs'
 import {featureNames,controls,binding,actionFor,defaultKeys} from './controls.mjs'
 export async function start(root,win){
 const $=id=>root.getElementById(id)
 const embedded=root!==document
+const firefox=api.runtime.getURL('').startsWith('moz-extension:')
 const isMap=!embedded && location.search==='?map'
 const container=embedded?root.querySelector('.panel'):document.body
 container.classList.toggle('map',isMap)
@@ -38,8 +40,12 @@ function notice(text){
   noticeTimer=setTimeout(()=>$('notice').hidden=true,4200)
 }
 async function send(op,payload={}){
-  const response=await chrome.runtime.sendMessage({op,win,...payload})
+  const response=await api.runtime.sendMessage({op,win,...payload})
   if (!response || response.error) throw Error(response?.error||'Reload the extension and reopen the panel.')
+  if(response.data?.stale){
+    later()
+    throw Error('This tab changed or closed. Refreshing the tree.')
+  }
   return response.data
 }
 function later(){clearTimeout(timer);timer=setTimeout(refresh,60)}
@@ -53,7 +59,7 @@ async function refresh(){
   } catch(e) {notice(e.message)}
 }
 function onMessage(m){if(m.op==='place' || (m.op==='changed' && (!embedded || !document.hidden))) later()}
-chrome.runtime.onMessage.addListener(onMessage)
+api.runtime.onMessage.addListener(onMessage)
 function el(name,cls,text){
   const e=document.createElement(name)
   if(cls) e.className=cls
@@ -111,12 +117,17 @@ function applyColors(){
 function saveColors(next){
   colors=next
   applyColors()
-  chrome.storage.local.set({colors}).catch(e=>notice(e.message))
+  api.storage.local.set({colors}).catch(e=>notice(e.message))
 }
 function setPosition(value){
   side=value
+  if(firefox)$('positionInfo').textContent=side==='native'
+    ? 'From your browsing window, select TabGrove in Firefox’s sidebar menu or use the sidebar shortcut.'
+    : 'Drag the inner edge to resize. Firefox controls the position of the native sidebar.'
   for(const id of ['left','right','native'])$(id).setAttribute('aria-pressed',side===id)
   $('showSide').textContent=side==='native'?'Open browser sidebar':'Open '+side+' sidebar'
+  if(firefox && side==='native')$('showSide').textContent=isMap?'Return to Firefox':embedded?'Close in-page sidebar':'Keep native sidebar'
+  if(firefox && isMap)$('sidebar').textContent=side==='native'?'Sidebar options':'Sidebar'
 }
 for(const [key,title] of Object.entries(fields)){
   const label=el('label','swatch',title),input=el('input')
@@ -129,7 +140,7 @@ for(const [name,values] of Object.entries(palettes)){
   for(const c of values.slice(0,3)){const sw=el('i');sw.style.background=c;b.append(sw)}
   $('presets').append(b)
 }
-const prefs=await chrome.storage.local.get(['colors','sidebarSide','controls','density'])
+const prefs=await api.storage.local.get(['colors','sidebarSide','controls','density'])
 options=controls(prefs.controls)
 density=prefs.density??1
 colors={...colors,...prefs.colors}
@@ -147,22 +158,34 @@ function onPreferences(changes,area){
   }
   if(state && (changes.density||changes.controls))render()
 }
-chrome.storage.onChanged.addListener(onPreferences)
+api.storage.onChanged.addListener(onPreferences)
 for(const id of ['left','right','native']) $(id).onclick=()=>{
   setPosition(id)
-  chrome.storage.local.set({sidebarSide:id}).catch(e=>notice(e.message))
+  api.storage.local.set({sidebarSide:id}).catch(e=>notice(e.message))
 }
 $('appearance').onclick=()=>settings.showModal()
 $('done').onclick=()=>settings.close()
 $('resetColors').onclick=()=>saveColors(palette('Grove'))
 $('showSide').onclick=$('sidebar').onclick=async()=>{
+  if(firefox && isMap && side==='native' && !settings.open)return settings.showModal()
   settings.close()
   if(!state?.browser)return notice('Select a browser window first.')
   try {
-    if(side!=='native')return await send('rail',{win:state.browser,side})
+    if(side!=='native'){
+      const opening=send('rail',{win:state.browser,side})
+      if(firefox && !isMap && !embedded)api.sidebarAction.close().catch(()=>{})
+      return await opening
+    }
+    if(firefox){
+      if(embedded)return await send('undock')
+      if(!isMap)await api.sidebarAction.open()
+      await send('undock',{win:state.browser})
+      await api.windows.update(state.browser,{focused:true})
+      return
+    }
     if(embedded)return await send('native')
-    await chrome.sidePanel.open({windowId:state.browser})
-    await chrome.windows.update(state.browser,{focused:true})
+    await api.sidePanel.open({windowId:state.browser})
+    await api.windows.update(state.browser,{focused:true})
     await send('undock',{win:state.browser})
   } catch(e) {notice(e.message)}
 }
@@ -181,7 +204,7 @@ function pathText(url){
 const menu=$('nodeMenu')
 let menuId, lastFound,styles
 let recording,observer,commands=[]
-const saveOptions=()=>chrome.storage.local.set({controls:options}).catch(e=>notice(e.message))
+const saveOptions=()=>api.storage.local.set({controls:options}).catch(e=>notice(e.message))
 function setShortcut(op,key){
   options.keys[op]=key
   recording=null
@@ -235,7 +258,9 @@ $('defaults').onclick=()=>{
   $('keyFeedback').textContent='Default shortcuts restored. Feature settings are unchanged.'
   recording=null;options.keys={...defaultKeys};options.modifier='Ctrl+Shift';saveOptions();showControls()
 }
-$('manageKeys').onclick=()=>send('shortcuts',{win:state.browser}).catch(()=>$('keyFeedback').textContent='Open edge://extensions/shortcuts to edit these keys.')
+$('manageKeys').onclick=()=>send('shortcuts',{win:state.browser}).catch(()=>$('keyFeedback').textContent=firefox
+  ?'Open about:addons and choose Manage Extension Shortcuts from the gear menu.'
+  :'Open the extension shortcut editor in your browser.')
 function hotkey(e){
   if(!e.isTrusted || e.repeat)return
   if($('controls').open && recording){
@@ -268,7 +293,7 @@ if(!isMap){
   observer.observe(container)
   function changeDensity(value){
     density=Math.min(2,Math.max(0,value))
-    chrome.storage.local.set({density})
+    api.storage.local.set({density})
     render()
   }
   $('less').onclick=()=>changeDensity(density-1)
@@ -361,7 +386,8 @@ function render(){
   $('track').title=state.currentTitle||''
   $('track').disabled=tracked||!eligible
   $('hint').hidden=isMap || !file || fileAccess
-  $('hint').textContent='Enable Allow access to file URLs in TabGrove’s details for in-page sidebars and browser close warnings.'
+  $('hint').textContent=firefox?'Allow file access in Firefox’s TabGrove permissions for in-page sidebars and close warnings.':
+    'Enable Allow access to file URLs in TabGrove’s details for in-page sidebars and browser close warnings.'
   $('empty').hidden=!!nodes.length
   const roots=nodes.filter(n=>n.parent===null)
   const windows=[...new Set(nodes.map(n=>n.windowId))].sort((a,b)=>a-b)
@@ -393,8 +419,7 @@ function render(){
     row.oncontextmenu=e=>{e.preventDefault();nodeActions(n,k)}
     if(dots){
       const info=[n.label,n.title,'Window '+(windows.indexOf(n.windowId)+1),n.active?'Active':'',n.orphan?'Orphan':''].filter(Boolean).join(' · ')
-      const dot=button('node',closed?'+':'',info,()=>nodeActions(n,k))
-      dot.setAttribute('aria-haspopup','dialog')
+      const dot=button('node',closed?'+':'',info+' · Click to go to tab · Right-click for actions',()=>act('jump',n))
       if(closed && hasActive.has(n.id)) row.classList.add('containsActive')
       row.append(dot)
       return row
@@ -574,8 +599,8 @@ return ()=>{
   clearTimeout(timer)
   clearTimeout(noticeTimer)
   observer?.disconnect()
-  chrome.runtime.onMessage.removeListener(onMessage)
-  chrome.storage.onChanged.removeListener(onPreferences)
+  api.runtime.onMessage.removeListener(onMessage)
+  api.storage.onChanged.removeListener(onPreferences)
   root.removeEventListener('keydown',hotkey,true)
 }
 }

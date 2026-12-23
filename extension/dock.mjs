@@ -1,5 +1,6 @@
+const api=globalThis.browser ?? globalThis.chrome
 // A rail follows the active tab in the selected window. Only inject after opt-in.
-const {tabs,storage,runtime,windows,scripting}=chrome
+const {tabs,storage,runtime,windows,scripting}=api
 const key=id=>'rail-'+id
 const ignore=()=>{}
 export async function hasRail(win){return (await storage.session.get(key(win)))[key(win)]}
@@ -20,6 +21,7 @@ async function unmount(id){
   await tabs.sendMessage(id,{op:'dismissRail'},{frameId:0}).catch(ignore)
 }
 export async function hideRail(win){
+  if(!await hasRail(win))return
   await removed(win)
   const list=await tabs.query({windowId:win})
   await Promise.all(list.map(t=>unmount(t.id)))
@@ -55,7 +57,7 @@ export async function openRail(win,side){
     else await removed(win)
     throw e
   }
-  if(chrome.sidePanel.close)await chrome.sidePanel.close({windowId:win}).catch(ignore)
+  if(api.sidePanel?.close)await api.sidePanel.close({windowId:win}).catch(ignore)
   await windows.update(win,{focused:true})
 }
 export async function syncRail(id,moved=false){

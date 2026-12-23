@@ -1,26 +1,28 @@
+const api=globalThis.browser ?? globalThis.chrome
 import {fresh,byTab,add,drop,handoff,children} from './tree.mjs'
 import {openRail,hideRail,removed,syncRail,notifyRails,hasRail} from './dock.mjs'
 import {controls,featureNames} from './controls.mjs'
 import {subtree,signature} from './tree.mjs'
 
-const {tabs, windows, runtime, action, storage} = chrome
+const {tabs, windows, runtime, action, storage} = api
 const mapURL = runtime.getURL('panel.html?map')
 const localUI = runtime.getURL('panel.html')
+const firefox = runtime.getURL('').startsWith('moz-extension:')
 const ignore = () => {}
 const web = url => /^(file|https?):/.test(url || '')
 const allowed = t => t && !t.incognito && web(t.url || t.pendingUrl)
 const count = (s,n) => n ? children(s,n.id).length : 0
 let queue = Promise.resolve()
-function serial(fn) {
+function serial(fn,onError=console.error) {
   const job = queue.then(fn)
-  queue = job.catch(console.error)
+  queue = job.catch(onError)
   return job
 }
 const read = async () => (await storage.session.get('tree')).tree || fresh()
 function refresh() { runtime.sendMessage({op:'changed'}).catch(ignore);notifyRails() }
 async function guard(tabId,on) {
   const spec = on ? {files:['guard.js']} : {func:()=>globalThis.__groveGuard?.()}
-  await chrome.scripting.executeScript({target:{tabId}, ...spec}).catch(ignore)
+  await api.scripting.executeScript({target:{tabId}, ...spec}).catch(ignore)
 }
 async function decorate(s,tabId) {
   const n = byTab(s,tabId), k = count(s,n)
@@ -64,13 +66,14 @@ tabs.onCreated.addListener(t=>{
   if (!t.incognito && ![t.url,t.pendingUrl].includes(mapURL)) opened(t.id,t.openerTabId)
   refresh()
 })
-chrome.webNavigation.onCreatedNavigationTarget.addListener(e=>{if(web(e.url)) opened(e.tabId,e.sourceTabId)})
+api.webNavigation.onCreatedNavigationTarget.addListener(e=>{if(web(e.url)) opened(e.tabId,e.sourceTabId)})
 tabs.onRemoved.addListener(id=>serial(async()=>{await change(s=>{drop(s,id)}); refresh()}))
-tabs.onReplaced.addListener((id,old)=>serial(()=>change(s=>{
+tabs.onReplaced?.addListener((id,old)=>serial(()=>change(s=>{
   const n = byTab(s,old)
   if (n) n.tab=id
 })))
 tabs.onUpdated.addListener((id,info)=>{
+  if(firefox && Number.isInteger(info.openerTabId))opened(id,info.openerTabId)
   if(info.status==='complete') serial(()=>syncRail(id))
   if (info.status==='complete' || info.url) serial(async()=>{
     const s=await read()
@@ -82,10 +85,26 @@ for (const e of [tabs.onActivated,tabs.onAttached,tabs.onDetached,windows.onFocu
 windows.onRemoved.addListener(id=>serial(()=>removed(id)))
 tabs.onActivated.addListener(({tabId})=>serial(()=>syncRail(tabId)))
 tabs.onAttached.addListener(tabId=>serial(()=>syncRail(tabId,true)))
-chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:false}).catch(ignore)
+api.sidePanel?.setPanelBehavior({openPanelOnActionClick:false}).catch(ignore)
 action.onClicked.addListener(()=>serial(openMap))
 
+// Firefox ignores getLastFocused's windowTypes filter when the map has focus.
+async function browsingWindow(){
+  if(!firefox)return (await windows.getLastFocused({windowTypes:['normal']})).id
+  const normal=(await windows.getAll({windowTypes:['normal']})).filter(w=>w.type==='normal' && !w.incognito)
+  const active=normal.find(w=>w.focused)
+  const {lastBrowser}=await storage.session.get('lastBrowser')
+  if(active){
+    if(lastBrowser!==active.id)await storage.session.set({lastBrowser:active.id})
+    return active.id
+  }
+  return normal.find(w=>w.id===lastBrowser)?.id ?? normal[0]?.id
+}
+if(firefox)windows.onFocusChanged.addListener(id=>{
+  if(id!==windows.WINDOW_ID_NONE)browsingWindow().catch(ignore)
+})
 async function openMap(){
+  if(firefox)await browsingWindow()
   const existing = (await tabs.query({})).find(t=>t.url===mapURL || t.pendingUrl===mapURL)
   if (existing) return jump(existing)
   await windows.create({type:'popup',url:mapURL,width:1140,height:780,focused:true})
@@ -101,12 +120,20 @@ const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p
 storage.onChanged.addListener((delta,area)=>{
   if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'right'
 })
-chrome.commands.onCommand.addListener((command,tab)=>{
+api.commands.onCommand.addListener((command,tab)=>{
   if (command==='sidebar' && tab) {
+    // Firefox requires a direct user gesture to toggle the native sidebar.
+    if(firefox && preferredSide==='native' && !tab.url?.startsWith(localUI)){
+      api.sidebarAction.toggle().then(()=>serial(()=>hideRail(tab.windowId))).catch(()=>serial(openMap))
+      return
+    }
     preferencesReady.then(async()=>{
-      const host=tab.url?.startsWith(localUI) ? (await windows.getLastFocused({windowTypes:['normal']})).id : tab.windowId
+      const host=tab.url?.startsWith(localUI) ? await browsingWindow() : tab.windowId
       if(preferredSide!=='native') return serial(async()=>await hasRail(host)?hideRail(host):openRail(host,preferredSide))
-      await chrome.sidePanel.open({windowId:host})
+      if(firefox){
+        if(host!==tab.windowId)return windows.update(host,{focused:true})
+        await api.sidebarAction.toggle()
+      }else await api.sidePanel.open({windowId:host})
       await serial(()=>hideRail(host))
     }).catch(()=>serial(openMap))
     return
@@ -116,7 +143,7 @@ chrome.commands.onCommand.addListener((command,tab)=>{
 })
 
 // The user-installed companion is the only ID admitted by externally_connectable.
-runtime.onMessageExternal.addListener((m,sender,reply)=>{
+if(!firefox)runtime.onMessageExternal.addListener((m,sender,reply)=>{
   if (!sender.id || m?.op!=='handoff' || !Number.isInteger(m.live) || !Number.isInteger(m.copy)) return
   serial(async()=>{
     const [a,b]=await Promise.all([tabs.get(m.live),tabs.get(m.copy)])
@@ -129,7 +156,7 @@ runtime.onMessageExternal.addListener((m,sender,reply)=>{
 async function snapshot(win) {
   const s=await read(), list=await tabs.query({})
   const live=new Map(list.map(t=>[t.id,t]))
-  const focused=(await windows.getLastFocused({windowTypes:['normal']}).catch(()=>null))?.id
+  const focused=await browsingWindow().catch(()=>undefined)
   const current=list.find(t=>t.windowId===(win??focused) && t.active)
   const nodes=s.nodes.map(n=>{
     const t=live.get(n.tab)
@@ -137,25 +164,27 @@ async function snapshot(win) {
       active:!!t?.active, focused:!!t?.active && t.windowId===focused}
   })
   return {nodes, current:current?.id, browser:current?.windowId, currentTitle:current?.title, eligible:!!allowed(current), file:current?.url?.startsWith('file:'),
-    fileAccess:await chrome.extension.isAllowedFileSchemeAccess()}
+    fileAccess:await api.extension.isAllowedFileSchemeAccess()}
 }
 async function handle(m) {
   if (m.op==='state') return snapshot(m.win)
   if (m.op==='rail') return openRail(m.win,m.side)
   if (m.op==='undock') return hideRail(m.win)
   if (m.op==='shortcuts') {
+    if(firefox)return api.commands.openShortcutSettings()
     await tabs.create({windowId:m.win,url:'chrome://extensions/shortcuts'})
     return
   }
-  if (m.op==='commands') return chrome.commands.getAll()
+  if (m.op==='commands') return api.commands.getAll()
   if (m.op==='track') {
-    const t=await tabs.get(m.tab)
-    if (!t.active || t.windowId!==m.win) throw Error('Active tab changed. Try again.')
+    const t=await tabs.get(m.tab).catch(()=>null)
+    if (!t?.active || t.windowId!==m.win) return {stale:true}
     return track(t)
   }
   if (m.op==='map') return openMap()
   const s=await read(), n=s.nodes.find(n=>n.id===m.id)
-  if (!n || n.tab!==m.tab) throw Error('The tab changed. Select it again.')
+  // Never replay an old click against a replacement tab, even at the same node.
+  if (!n || n.tab!==m.tab) return {stale:true}
   if (m.op==='paint') {
     if (!['nodeColor','branchColor'].includes(m.field) || (m.color!==null && !/^#[a-f0-9]{6}$/i.test(m.color))) throw Error('Invalid color.')
     if (m.color) n[m.field]=m.color
@@ -164,7 +193,11 @@ async function handle(m) {
     refresh()
     return
   }
-  if (m.op==='jump') return jump(await tabs.get(n.tab))
+  if (m.op==='jump') {
+    const tab=await tabs.get(n.tab).catch(()=>null)
+    if(!tab)return {stale:true}
+    return jump(tab)
+  }
   if(Object.hasOwn(featureNames,m.op)){
     const options=controls((await storage.local.get('controls')).controls)
     if(!options.enabled[m.op])throw Error('This action is disabled in Controls.')
@@ -201,19 +234,19 @@ async function handle(m) {
   }
 }
 runtime.onMessage.addListener((m,sender,reply)=>{
-  if (sender.id!==runtime.id || m.op==='changed') return
+  if (sender.id!==runtime.id || !m?.op || m.op==='changed') return
   const fromUI=sender.url?.startsWith(localUI)
   if(!fromUI && (!sender.tab || sender.frameId!==0 || !allowed(sender.tab)))return
   serial(async()=>{
     if(!fromUI){
       if(!await hasRail(sender.tab.windowId))throw Error('Sidebar is closed.')
       m.win=sender.tab.windowId
-      if(m.op==='native'){
-        await chrome.sidePanel.open({windowId:m.win})
+      if(m.op==='native' && !firefox){
+        await api.sidePanel.open({windowId:m.win})
         return hideRail(m.win)
       }
     }
     return handle(m)
-  }).then(data=>reply({data}),error=>reply({error:error.message}))
+  },ignore).then(data=>reply({data}),error=>reply({error:error.message}))
   return true
 })

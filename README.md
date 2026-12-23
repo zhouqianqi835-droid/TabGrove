@@ -2,7 +2,18 @@
 
 Track where your tabs came from while exploring a web page or a local HTML app. Start with one tab and follow its descendants across windows. Each tracked root is separate.
 
-## Try it
+## Firefox desktop
+
+Run `python tools/build_firefox.py` with Python 3. The resulting ZIP in `dist/` contains the Firefox manifest and readable source. It targets Firefox 142 or later. The release for Chrome and Edge still uses the original [extension](extension) folder.
+
+1. Open `about:debugging#/runtime/this-firefox` in Firefox. Select **Load Temporary Add-on** and choose the generated ZIP. This installation lasts until Firefox restarts.
+2. Open [the local Firefox test](tests/firefox.html) in Firefox. Track the tab with **Alt+Shift+G**, middle-click a link, then open the map with **Alt+Shift+M**. Enable file access in the add-on permissions if Firefox prompts for it.
+3. For Firefox's own panel, choose **Appearance → Native**, return to the browsing window and select **TabGrove** in Firefox's sidebar menu. **Alt+Shift+J** toggles it there. Firefox controls its position. The **Left** and **Right** modes use the in-page panel.
+4. For a permanent install, sign in to the [Mozilla Developer Hub](https://addons.mozilla.org/developers/), choose **Submit a New Add-on** and select **On your own** for unlisted distribution. Submit the ZIP, then download the signed XPI after approval. Install that XPI from the gear menu in `about:addons`.
+
+TabGrove keeps the live tree and settings locally. The Firefox package uses browser-provided opener relationships. It does not include BranchClick or the optional Chromium Open Anyway handoff.
+
+## Edge and Chrome
 
 1. In Edge or Chrome, open `edge://extensions` or `chrome://extensions`. Enable **Developer mode**, click **Load unpacked** and choose the [extension](extension) directory. No build is required.
 2. For local HTML, open **Details** and enable **Allow access to file URLs** for TabGrove and your optional middle-click extension. Refresh the HTML page.
@@ -21,14 +32,14 @@ Right-click a node or sidebar row to change **This node** or **Whole branch**. A
 Choose **Left** or **Right** and click **Open left sidebar** or **Open right sidebar**. These sidebars sit inside the page and follow tab changes in the same window. Drag the inner edge to resize, or double-click it to switch between compact and regular widths. **Alt+Shift+J** toggles the in-page sidebar.
 
 - Hold the **middle mouse button** and drag up or down to scroll the tree. You can also middle-drag the map in any direction.
-- Use **− / +** at the top or **Alt + wheel** to switch between nodes, titles and full titles. Narrow views automatically show nodes. Click a node for its name and actions.
+- Use **− / +** at the top or **Alt + wheel** to switch between nodes, titles and full titles. Narrow views automatically show nodes. Left-click a node to jump to its tab. Right-click for its name and actions.
 - **◎** finds the active tab, expanding its ancestors. Press again to cycle through other windows. Single-child chains run straight down so long branches stay visible.
 
-In-page sidebars reserve space by adjusting the page margin. Fixed page elements can overlap them. Choose **Native** for browser settings pages or sites where the in-page sidebar is unavailable or interferes with the layout. Edge controls the native panel's position and minimum width.
+In-page sidebars make room for normal content, fixed controls and viewport-width elements. Closing the sidebar removes the temporary layout rules. For sites that depend on the actual browser viewport size or use unusual layouts, choose **Native**. The browser controls that panel's position and minimum width.
 
 ## Subtrees and shortcuts
 
-Right-click a row or click a compact node to open its menu. Both subtree actions include the selected tab and all descendants, including folded ones. Check the tab count before confirming.
+Right-click a row or a compact node to open its menu. Both subtree actions include the selected tab and all descendants, including folded ones. Check the tab count before confirming.
 
 | Action | Default modified click | Default tree shortcut |
 | --- | --- | --- |
@@ -48,7 +59,7 @@ Zoom with the wheel or choose a preset at the top. **Find active** centers each 
 
 | Zoom | What you see |
 | --- | --- |
-| Below 75% · Nodes | Green marks active tabs. Click a circle to see its name, jump, fold a branch, stop tracking or close the tab. |
+| Below 75% · Nodes | Green marks active tabs. Left-click a circle to jump there. Right-click it for actions. |
 | 75% to below 120% · Titles | One line per title with actions beside it. Hover to read a longer name. |
 | 120% and up · Full titles | Cards grow to wrap the full name and show page information. |
 
