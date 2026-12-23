@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.5.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
+**Version 0.5.1** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium and Firefox desktop Manifest V3 · JavaScript, HTML and CSS
 
 ## Firefox packaging
 
@@ -24,7 +24,7 @@ Use the [feature guide](ARCHITECTURE.md) to find the right module and test for a
 
 ## Focus and arrangement
 
-Tree positions and sidebar order are independent session metadata on the root. Map-only reparenting validates the source, old parent and destination, rejects cycles and moves the full branch after its new parent in storage. This preserves the parent-first invariant. Fit includes negative positions. Map layout measures iteratively so a deep path does not exhaust the call stack.
+Each root stores its map offset and absolute sidebar coordinates separately for the session. Sidebar trees start in a vertical stack. A moved tree retains its place in the document flow so its neighbors stay put. Panning and Auto move the local view without writing positions. Map-only reparenting validates the source, old parent and destination, rejects cycles and moves the full branch after its new parent in storage. This preserves the parent-first invariant. Fit includes negative positions. Map layout measures iteratively so a deep path does not exhaust the call stack.
 
 Auto uses the current tab for the sidebar's own window. It reveals folded ancestors and adjusts temporary density to the measured available height. Only in-page sidebars can change or lock width. The lock overrides width fitting. Automatic sizing never replaces the saved manual width. The worker stores global defaults in local storage and page, inherited and child rules in session storage keyed by tab ID.
 
@@ -44,7 +44,7 @@ Native is the default and changes the actual viewport. Users opt into Left or Ri
 
 A request with a missing node or a mismatched tab ID returns a stale result and refreshes the UI. The worker never retries the action on a different tab. The regression test `node tests/reflow.cjs` uses Playwright's Chrome for Testing with a disposable profile and only TabGrove loaded. Set `SHOTS` to an output directory for screenshots.
 
-The sidebar uses an iterative depth-first outline. Only forks increase indentation and a width budget caps the offset. Compact mode hides titles automatically below 186 CSS pixels. Middle-drag scrolls the outline or pans the map. The target button cycles through active tabs and expands folded ancestors.
+The sidebar uses an iterative depth-first outline. Only forks increase indentation and a width budget caps the offset. Compact mode hides titles automatically below 186 CSS pixels. Middle-drag pans either view on both axes. The target button cycles through active tabs and expands folded ancestors.
 
 The node menu offers Close subtree and Stop tracking subtree. The worker checks the action's enabled flag and compares the confirmed list of node IDs, tab IDs and parents with the current branch before acting. A changed branch needs a new confirmation. Stop tracking only changes tree membership. Close removes tabs, checks which survived and restores relevant guards. Single-node actions still orphan children.
 

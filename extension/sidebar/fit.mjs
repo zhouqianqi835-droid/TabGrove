@@ -24,7 +24,7 @@ export function scrollTarget(height, groupTop, groupHeight, rowTop, rowHeight) {
   return Math.min(groupTop, Math.max(groupTop + groupHeight - height, center))
 }
 
-export function createAutoFit({ rail, view, folded }) {
+export function createAutoFit({ rail, view, folded, reveal }) {
   let previous, pending, temporary, context
   function measure(text) {
     context ??= document.createElement('canvas').getContext('2d')
@@ -64,13 +64,7 @@ export function createAutoFit({ rail, view, folded }) {
       if (temporary === 0) rail?.fit(preferredWidth(pending.entries, 0, measure))
       return true
     }
-    view.scrollTop = scrollTarget(
-      view.clientHeight,
-      group.offsetTop,
-      group.offsetHeight,
-      row.offsetTop,
-      row.offsetHeight
-    )
+    reveal(row)
     pending = undefined
     return false
   }

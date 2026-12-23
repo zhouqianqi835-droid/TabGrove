@@ -36,7 +36,7 @@ Select a website or a local HTML file, then open **Appearance** in the map or si
 | Native (default) | The browser resizes the viewport and controls the side and minimum width. In Chrome, choose the side in Settings → Appearance. |
 | Left or Right | TabGrove makes room inside the page. Drag the inner edge to resize between 48 and 520 px, or double-click to switch between 48 and 282 px. The first width is 56 px on websites and 282 px on files. |
 
-- Hold the **middle mouse button** and drag up or down to scroll the tree. You can also middle-drag the map in any direction.
+- Hold the **middle mouse button** and drag to pan the sidebar or map in any direction. In the sidebar you can also scroll vertically with the wheel or horizontally with Shift + wheel.
 - Use **− / +** at the top or **Alt + wheel** to switch between nodes, titles and full titles. Narrow views automatically show nodes. Left-click a node to jump to its tab. Right-click for its name and actions.
 - **◎** finds the active tab, expanding its ancestors. Press again to cycle through other windows. Single-child chains run straight down so long branches stay visible.
 
@@ -46,7 +46,7 @@ Closing the in-page sidebar removes the temporary layout rules. Choose **Native*
 
 - In the **map**, drag the six-dot grip beside a root to move that whole tree. Use the arrow keys on a focused grip for smaller moves. Use **Fit** if a tree moves off screen.
 - To change a branch's parent, drag its title or circle onto another node in the map. A green outline marks a valid target. A branch cannot be dropped on itself or its descendants. To detach, drag to the strip above the map or right-click the node and select **Detach as new tree**. Its descendants come with it, including folded ones.
-- In the **sidebar**, drag the divider with the six dots to reorder whole trees. Branch relationships can only be changed in the map.
+- In the **sidebar**, drag the six-dot bar above any tree to move it in any direction, even out of sight. The other trees stay put. Use the arrow keys on the bar for small moves. **◎** brings an active tree into view. **Reset layout** (↺ when narrow) returns all trees to the top-aligned stack. Branch relationships can only be changed in the map.
 - **Reset layout** restores positions in the current view. Moved branches keep their new parents. These changes affect the current tracking session only.
 
 ## Auto and Lock

@@ -220,11 +220,12 @@ async function test(){
   await panel.locator('#less').click()
   assert.equal(await panel.locator('.title').count(),0)
   const rect=await panel.locator('#viewport').boundingBox()
+  const startTop=await panel.locator('#surface').evaluate(el=>el.getBoundingClientRect().top)
   await panel.mouse.move(rect.x+40,rect.y+230)
   await panel.mouse.down({button:'middle'})
   await panel.mouse.move(rect.x+40,rect.y+35,{steps:6})
   await panel.mouse.up({button:'middle'})
-  assert(await panel.locator('#viewport').evaluate(v=>v.scrollTop>150))
+  assert(startTop - await panel.locator('#surface').evaluate(el=>el.getBoundingClientRect().top)>150)
   await panel.locator('#more').click()
   console.log('PASS 120-level sidebar and middle pan')
   // Use three fresh disposable tabs for both bulk operations.

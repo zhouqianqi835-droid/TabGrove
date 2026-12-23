@@ -16,9 +16,10 @@ function forest() {
   return tree
 }
 
-test('moving the map and reordering the sidebar preserve the actual tree', () => {
+test('sidebar positions are independent of the map and preserve parent order', () => {
   const tree = forest()
   const initial = layout(tree.nodes)
+  const original = structuredClone(tree)
   arrange(tree, { id: 1, tab: 10, view: 'map', x: -100, y: 33 })
   const moved = layout(tree.nodes)
   for (const id of [1, 2, 3]) {
@@ -27,10 +28,10 @@ test('moving the map and reordering the sidebar preserve the actual tree', () =>
   }
   assert.equal(moved.left, -100)
   assert.deepEqual(moved.points.get(4), initial.points.get(4))
-  arrange(tree, { id: 4, tab: 40, view: 'sidebar', before: 1 })
+  arrange(tree, { id: 4, tab: 40, view: 'sidebar', x: -350, y: 175 })
   assert.deepEqual(
     outline(tree.nodes, new Set()).map((item) => item.node.id),
-    [4, 1, 2, 3]
+    [1, 2, 3, 4]
   )
   assert.deepEqual(
     tree.nodes.map((node) => node.id),
@@ -38,6 +39,14 @@ test('moving the map and reordering the sidebar preserve the actual tree', () =>
   )
   arrange(tree, { view: 'map', action: 'reset' })
   assert.deepEqual(layout(tree.nodes), initial)
+  assert.deepEqual(tree.nodes[3].sidebarPosition, { x: -350, y: 175 })
+  const move = { view: 'sidebar', id: 1, tab: 10, x: 400, y: -100 }
+  assert.deepEqual(arrange(tree, { ...move, id: 2, tab: 20 }), { stale: true })
+  assert.throws(() => arrange(tree, { ...move, x: NaN }), /position/)
+  arrange(tree, move)
+  assert.deepEqual(tree.nodes[0].sidebarPosition, { x: 400, y: -100 })
+  arrange(tree, { view: 'sidebar', action: 'reset' })
+  assert.deepEqual(tree, original)
 })
 
 test('move a branch with descendants, prevent cycles, reject stale drops and detach', () => {
@@ -85,7 +94,8 @@ test('Auto uses the local window current tab and lowers detail only until it fit
   const { nodes } = forest()
   nodes[3].focused = true
   const folded = new Set([1, 2, 4])
-  const fit = createAutoFit({ folded, view: { clientHeight: 180 } })
+  const revealed = []
+  const fit = createAutoFit({ folded, view: { clientHeight: 180 }, reveal: (row) => revealed.push(row) })
   const state = { nodes, current: 30, sidebarPrefs: { values: { auto: true, lock: false } } }
   const row = { parentElement: { offsetTop: 100, offsetHeight: 260 }, offsetTop: 140, offsetHeight: 45 }
   const rows = new Map([[3, row]])
@@ -97,6 +107,10 @@ test('Auto uses the local window current tab and lowers detail only until it fit
   assert.equal(fit.density(2), 1)
   row.parentElement.offsetHeight = 145
   assert.equal(fit.afterDraw(rows, 1), false)
+  nodes[0].sidebarPosition = { x: 500, y: -300 }
+  fit.prepare(state, 2)
+  fit.afterDraw(rows, 1)
+  assert.deepEqual(revealed, [row], 'dragging must not recenter Auto on the same tab')
   fit.prepare({ ...state, current: 40 }, 2)
   assert.equal(fit.density(2), 2)
   assert.equal(scrollTarget(200, 90, 500, 320, 40), 330)

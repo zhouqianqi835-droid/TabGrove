@@ -1,4 +1,3 @@
-import { orderedRoots } from '../tree/arrange.mjs'
 // The compact outline indents at forks, so a single long chain stays visible.
 export function outline(nodes, folded) {
   const groups = new Map(),
@@ -7,9 +6,7 @@ export function outline(nodes, folded) {
     if (!groups.has(node.parent)) groups.set(node.parent, [])
     groups.get(node.parent).push(node)
   }
-  const stack = orderedRoots(nodes)
-    .map((node) => ({ node, depth: 0, indent: 0 }))
-    .reverse()
+  const stack = (groups.get(null) || []).map((node) => ({ node, depth: 0, indent: 0 })).reverse()
   while (stack.length) {
     const entry = stack.pop()
     out.push(entry)

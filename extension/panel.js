@@ -75,6 +75,7 @@ export async function start(root, win, rail) {
         folded.delete(payload.target)
         notice(payload.target == null ? 'Branch detached as a new tree.' : 'Branch moved.')
       }
+      if (payload.action === 'reset' && result?.save) renderer.resetView?.()
       fitAfterReset = payload.action === 'reset' && isMap && result?.save
       await refresh()
     } catch (error) {
@@ -82,7 +83,7 @@ export async function start(root, win, rail) {
       render()
     }
   }
-  $('resetLayout').title = isMap ? 'Restore automatic tree positions' : 'Restore the original tree order'
+  $('resetLayout').title = isMap ? 'Restore automatic tree positions' : 'Reset sidebar positions and view'
   $('resetLayout').onclick = () => arrange({ action: 'reset' })
   const common = { $, view, surface, folded, render, findActive, arrange }
   const renderer = isMap
@@ -170,7 +171,7 @@ export async function start(root, win, rail) {
     behavior.update()
     rail?.lock(state.sidebarPrefs.values.lock)
     renderer.prepare?.(state)
-    $('resetLayout').hidden = !nodes.some((node) => (isMap ? node.mapOffset : node.sidebarOrder != null))
+    $('resetLayout').hidden = isMap && !nodes.some((node) => node.mapOffset)
     styles = colorsFor(nodes, appearance.colors)
     const mode = renderer.mode,
       dots = mode === 'nodes'

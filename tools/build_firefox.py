@@ -8,7 +8,7 @@ SOURCE = ROOT / 'extension'
 # The manifest lists all modules imported by the embedded UI.
 # Keep worker-only code, extension pages and static assets private.
 PRIVATE_FILES = (
-    'worker.js', 'tree/actions.mjs', 'tree/guard.js',
+    'worker.js', 'tree/actions.mjs', 'tree/arrange.mjs', 'tree/guard.js',
     'sidebar/background.mjs', 'sidebar/dock.mjs', 'sidebar/preferences.mjs',
     'panel.html', 'start.js', 'style.css',
     'tree/tree.css', 'map/map.css', 'appearance/appearance.css',
@@ -47,6 +47,11 @@ def build():
     entries = {'manifest.json': (json.dumps(manifest, indent=2) + '\n').encode()}
     public_files = manifest['web_accessible_resources'][0]['resources']
     entries.update({name: (SOURCE / name).read_bytes() for name in (*PRIVATE_FILES, *public_files)})
+    required = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob('*')
+                if p.suffix in {'.mjs', '.js', '.html', '.css'}}
+    missing = required.difference(entries)
+    if missing:
+        raise ValueError(f"Missing extension files in Firefox package: {sorted(missing)}")
     with zipfile.ZipFile(target, 'w') as archive:
         for name, data in entries.items():
             archive.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)

@@ -144,10 +144,75 @@ async function test() {
     await click('#autoSidebar')
     await waitWidth(282)
     const grip = (id) => '[data-tree="' + id + '"] .treeGrip'
-    await drag(other, await waitForElement(grip(3)), await waitForElement(grip(1)))
-    await waitForElement('.outlineTree:first-child[data-tree="3"]')
-    await shot(other, 'ordered')
-    console.log('PASS auto width cap, width lock, unlock, manual width restoration and sidebar reorder')
+    const treeAt = async (id, expected) => {
+      let point
+      for (let i = 0; i < 40; i++) {
+        point = await coords(grip(id))
+        if (point && point.every((n, j) => Math.abs(n - expected[j]) < 1)) return
+        await other.waitForTimeout(60)
+      }
+      assert.fail('Tree ' + id + ' expected at ' + expected + ', got ' + point)
+    }
+    const first = await waitForElement(grip(1))
+    const last = await waitForElement(grip(2))
+    const moved = [last[0] + 73, last[1] + 116]
+    await drag(other, last, moved)
+    await treeAt(2, moved)
+    await treeAt(1, first)
+    await shot(other, 'free')
+    await other.mouse.move(160, 510)
+    await other.mouse.wheel(95, 0)
+    await treeAt(2, [last[0], moved[1]])
+    await other.mouse.wheel(-95, 0)
+    await treeAt(2, moved)
+    const pan = async (dx, dy) => {
+      await other.mouse.move(155, 500)
+      await other.mouse.down({ button: 'middle' })
+      await other.mouse.move(155 + dx, 500 + dy, { steps: 8 })
+      await other.mouse.up({ button: 'middle' })
+    }
+    await pan(-90, 60)
+    await treeAt(2, [moved[0] - 90, moved[1] + 60])
+    await treeAt(1, [first[0] - 90, first[1] + 60])
+    await click('#resetLayout')
+    await treeAt(2, last)
+    await treeAt(1, first)
+    const above = [first[0] - 64, first[1] - 117]
+    await drag(other, first, above)
+    await treeAt(1, above)
+    await treeAt(2, last)
+    await other.mouse.move(160, 510)
+    await other.mouse.wheel(-100, -150)
+    await treeAt(1, first)
+    await click('#resetLayout')
+    await treeAt(2, last)
+    await click('#less')
+    await waitForElement('[data-density="nodes"] .node')
+    const compact = await coords(grip(1))
+    const second = [compact[0] + 96, compact[1]]
+    await drag(other, await coords(grip(3)), second)
+    await treeAt(3, second)
+    await treeAt(1, compact)
+    await shot(other, 'side-by-side')
+    await click('#resetLayout')
+    await click('#more')
+    await treeAt(1, first)
+    await click('#autoSidebar')
+    await waitWidth(520)
+    const active = await waitForElement(grip(3))
+    const parked = [active[0] + 580, active[1] + 115]
+    await drag(other, active, parked)
+    await treeAt(3, parked)
+    await other.waitForTimeout(200)
+    await treeAt(3, parked)
+    await click('#here')
+    await treeAt(3, [active[0], parked[1]])
+    await click('#resetLayout')
+    await treeAt(3, active)
+    await click('#autoSidebar')
+    await waitWidth(282)
+    await treeAt(1, first)
+    console.log('PASS Auto, lock, free 2D tree placement, pan, reset and finding a parked tree')
     const next = ctx.waitForEvent('page')
     await other.locator('a').click({ button: 'middle' })
     const newChild = await next
@@ -181,7 +246,7 @@ async function test() {
     await waitForElement('.panel[data-density="titles"] .row.active[data-id="4"] .jump')
     await page.bringToFront()
     await waitForElement('.panel[data-density="nodes"] .row.active[data-id="1"] .node')
-    await map.locator('#autoSidebar').click()
+    await page.mouse.click(...(await waitForElement('#autoSidebar[aria-pressed=true]')))
     await waitForElement('.panel[data-density="titles"] .row.active[data-id="1"] .jump')
     assert.deepEqual(errors, [])
     console.log(

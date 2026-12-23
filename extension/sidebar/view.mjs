@@ -1,6 +1,6 @@
 import { createAutoFit } from './fit.mjs'
 import { outline } from './layout.mjs'
-import { createReorder } from './reorder.mjs'
+import { createPlane } from './plane.mjs'
 
 export function createOutline({
   api,
@@ -18,8 +18,8 @@ export function createOutline({
   const isNarrow = () => container.clientWidth < 186
   let density = initial ?? 1
 
-  const reorder = createReorder(view, arrange)
-  const fit = createAutoFit({ view, rail, folded })
+  const plane = createPlane(view, surface, arrange)
+  const fit = createAutoFit({ view, rail, folded, reveal: plane.reveal })
   const detail = () => (isNarrow() ? 0 : fit.density(density))
   let width, height
   const observer = new ResizeObserver(() => {
@@ -46,14 +46,13 @@ export function createOutline({
     if (!node) return
     render()
     const row = surface.querySelector('[data-id="' + node.id + '"]')
-    view.scrollTop =
-      row.parentElement.offsetTop + row.offsetTop - view.clientHeight / 2 + row.offsetHeight / 2
+    plane.reveal(row)
     row.querySelector('.node,.jump').focus({ preventScroll: true })
   }
   view.addEventListener(
     'wheel',
     (e) => {
-      if (!e.altKey) return
+      if (!e.altKey) return plane.wheel(e)
       e.preventDefault()
       changeDensity(detail() - Math.sign(e.deltaY))
     },
@@ -61,7 +60,7 @@ export function createOutline({
   )
 
   function draw({ nodes, dots, tracked, card, styles, focused }) {
-    reorder.reset()
+    plane.clear()
     const narrow = isNarrow()
     $('map').setAttribute('aria-label', 'Open tree map')
     $('track').setAttribute('aria-label', tracked ? 'Tracking this tab' : 'Track this tab')
@@ -75,7 +74,6 @@ export function createOutline({
     const list = document.createDocumentFragment()
     const visible = outline(nodes, folded)
     const groups = []
-    const multiple = nodes.filter((node) => node.parent === null).length > 1
     let group
     for (const { node, depth, indent } of visible) {
       if (!depth) {
@@ -86,7 +84,7 @@ export function createOutline({
     }
     const rows = new Map()
     for (const { root, entries } of groups) {
-      const element = reorder.create(root, entries.length, multiple, styles.get(root.id).line)
+      const element = plane.create(root, entries.length, styles.get(root.id).line)
       list.append(element)
       for (const { node, depth, indent } of entries) {
         const row = card(node)
@@ -98,9 +96,8 @@ export function createOutline({
         element.append(row)
       }
     }
-    // Keep the old scroll range until the new rows are ready. Reading the
-    // viewport with an empty surface would clamp scrollTop back to zero.
     surface.replaceChildren(list)
+    plane.place()
     if (fit.afterDraw(rows, detail())) return render()
     const positions = new Map()
     const ns = 'http://www.w3.org/2000/svg'
@@ -146,11 +143,10 @@ export function createOutline({
       density = value ?? 1
     },
     draw,
-    pan(_dx, dy) {
-      view.scrollTop -= dy
-    },
+    pan: plane.pan,
+    resetView: plane.home,
     dispose() {
-      reorder.cancel()
+      plane.clear()
       observer.disconnect()
     }
   }
