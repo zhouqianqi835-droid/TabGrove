@@ -25,22 +25,42 @@ export function handoff(s, live, copy, label) {
   source.tab = copy
   return add(s,live,copy,label)
 }
-export function layout(nodes, folded = new Set()) {
+export function level(z) {
+  return z < .75 ? 'nodes' : z < 1.2 ? 'titles' : 'detail'
+}
+export function layout(nodes, folded = new Set(), options = {}) {
+  const {cardWidth=246, cardHeight=90, gapX=62, gapY=28, heights=new Map()}=options
   const kids = new Map(), points = new Map(), edges = []
   for (const n of nodes) {
     if (!kids.has(n.parent)) kids.set(n.parent,[])
     kids.get(n.parent).push(n)
   }
-  let row = 0, width = 0
-  function visit(n,depth) {
+  const spans=new Map()
+  let width=0, height=0
+  function measure(n) {
     const sub = folded.has(n.id) ? [] : (kids.get(n.id) || [])
-    const ys = sub.map(child => { edges.push([n.id,child.id]); return visit(child,depth+1) })
-    const y = ys.length ? (ys[0]+ys.at(-1))/2 : row++ * 118
-    const x = depth * 308
-    points.set(n.id,{x,y})
-    width = Math.max(width,x+246)
-    return y
+    const h=heights.get(n.id) || cardHeight
+    const total=sub.reduce((sum,c)=>sum+measure(c),0)+Math.max(0,sub.length-1)*gapY
+    const span=Math.max(total,h)
+    spans.set(n.id,{sub,h,total,span})
+    return span
   }
-  for (const n of kids.get(null) || []) visit(n,0)
-  return {points,edges,width,height:Math.max(0,row*118-28)}
+  function place(n,x,top){
+    const {sub,h,total,span}=spans.get(n.id)
+    points.set(n.id,{x,y:top+(span-h)/2,w:cardWidth,h})
+    width=Math.max(width,x+cardWidth)
+    let offset=top+(span-total)/2
+    for(const child of sub){
+      edges.push([n.id,child.id])
+      place(child,x+cardWidth+gapX,offset)
+      offset+=spans.get(child.id).span+gapY
+    }
+  }
+  for(const n of kids.get(null)||[]){
+    if(height) height+=gapY
+    const span=measure(n)
+    place(n,0,height)
+    height+=span
+  }
+  return {points,edges,width,height}
 }

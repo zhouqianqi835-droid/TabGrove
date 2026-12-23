@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.1.0** · [Private repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
+**Version 0.2.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
 
 ## Purpose and decisions
 
@@ -30,7 +30,9 @@ The service worker stores `{next, nodes}` in `chrome.storage.session`. Each node
 
 Worker event handlers run through one promise queue. Duplicate source events are harmless because a tab can belong to at most one node. Parent changes update the badge, tooltip and leave guard. Actual tab closure is handled by `tabs.onRemoved`. The navigator verifies the node and physical tab again before closing, and reconfirms if the number of children changes. Removing a parent sets only its immediate children to `parent = null` and `orphan = true`.
 
-The map puts depth on the horizontal axis. Leaves occupy distinct rows. A parent sits midway between its first and last visible child. The UI draws cubic SVG paths behind the cards. Dragging and zooming change the surface transform. **Fit** recomputes the camera against visible bounds.
+The toolbar icon and Alt+Shift+M open or focus a single map window. The Sidebar button and Alt+Shift+J in a browsing window open the compact view. The map uses the last focused normal window for tracking. The sidebar uses its own window. Find active cycles through active tabs, expands hidden ancestors and centers the selected node.
+
+The map uses three display levels. Below 75%, circles open an action dialog. From 75% to below 120%, cards use a single title line with visible actions. At 120% and above, wrapped text determines each card's height. The layout first measures branch heights, then centers parents over their branch spans. SVG curves join the centers of facing edges. Crossing a threshold preserves the screen position of the node nearest the zoom point. Fit tries single-line titles first and switches to circles for larger trees.
 
 ## Why Open Anyway needs a handoff
 

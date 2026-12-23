@@ -1,4 +1,4 @@
-import {layout} from './tree.mjs'
+import {layout,level} from './tree.mjs'
 const $=id=>document.getElementById(id)
 const isMap=location.search==='?map'
 document.body.classList.toggle('map',isMap)
@@ -21,7 +21,7 @@ function later(){clearTimeout(timer);timer=setTimeout(refresh,60)}
 async function refresh(){
   const id=++generation
   try {
-    const next=await send('state')
+    const next=await send('state',{win:isMap ? null : win})
     if (id!==generation) return
     state=next
     render()
@@ -43,7 +43,7 @@ function button(cls,text,title,fn){
 }
 async function act(op,n={},confirmed){
   try {
-    const r=await send(op,{id:n.id,tab:n.tab,confirmed})
+    const r=await send(op,{id:n.id,tab:n.tab,confirmed,win:op==='track'?state.browser:win})
     if (r?.confirm) {
       const k=r.confirm, closing=op==='close', d=$('confirm')
       d.querySelector('h2').textContent=closing?'Close this parent tab?':'Stop tracking this parent?'
@@ -57,6 +57,12 @@ async function act(op,n={},confirmed){
 }
 $('track').onclick=()=>act('track',{tab:state.current})
 $('map').onclick=()=>act('map')
+$('sidebar').onclick=async()=>{
+  try {
+    await chrome.sidePanel.open({windowId:state.browser})
+    await chrome.windows.update(state.browser,{focused:true})
+  } catch {notice('Open the sidebar with Alt+Shift+J in your browsing window.')}
+}
 $('expand').onclick=()=>{folded.clear();render();if(isMap) fit()}
 $('full').onclick=async()=>{
   try{if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen()}
@@ -69,35 +75,76 @@ function pathText(url){
     return decodeURIComponent(u.protocol==='file:' ? u.pathname.split('/').pop()+u.hash : u.host+u.pathname)
   } catch {return url}
 }
+const menu=$('nodeMenu')
+let menuId, lastFound
+function nodeActions(n,k){
+  menuId=n.id
+  $('nodeTitle').textContent=n.label||n.title
+  $('nodeInfo').textContent=[n.active?'Active in this window':'',n.orphan?'Orphan':'',pathText(n.url)].filter(Boolean).join(' · ')
+  const run=op=>()=>{menu.close();act(op,n)}
+  $('visit').onclick=run('jump')
+  $('detach').onclick=run('forget')
+  $('remove').onclick=run('close')
+  $('toggleBranch').hidden=!k
+  $('toggleBranch').textContent=folded.has(n.id)?'Expand branch':'Collapse branch'
+  $('toggleBranch').onclick=()=>{menu.close();toggle(n.id)}
+  if(!menu.open) menu.showModal()
+}
+$('dismiss').onclick=()=>menu.close()
+menu.onclick=e=>{
+  if(e.target===menu){const r=menu.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close()}
+}
+function toggle(id){
+  if(folded.has(id)) folded.delete(id);else folded.add(id)
+  render()
+}
 function render(){
   const {nodes,current,eligible,file,fileAccess}=state
+  const mode=level(z)
+  if(isMap){
+    view.dataset.level=mode
+    for(const b of $('levels').children)b.setAttribute('aria-pressed',b.dataset.level===mode)
+    $('sidebar').disabled=!state.browser
+    $('locate').disabled=!nodes.some(n=>n.active)
+  }
   const tracked=nodes.some(n=>n.tab===current)
   $('track').textContent=tracked?'✓ Tracking this tab':eligible?'＋ Track this tab':'Select a web page or HTML file'
+  $('track').title=state.currentTitle||''
   $('track').disabled=tracked||!eligible
   $('hint').hidden=isMap || !file || fileAccess
   $('hint').textContent='Enable Allow access to file URLs in TabGrove’s details for browser close warnings.'
   $('empty').hidden=!!nodes.length
-  $('expand').hidden=!folded.size
   const roots=nodes.filter(n=>n.parent===null)
   const windows=[...new Set(nodes.map(n=>n.windowId))].sort((a,b)=>a-b)
   const plural=(k,w)=>k+' '+w+(k===1?'':'s')
-  $('stats').textContent=plural(nodes.length,'tab')+' · '+plural(roots.length,'tree')+(isMap?' · '+plural(windows.length,'window')+'   /   Drag to pan · Scroll to zoom':'')
+  $('stats').textContent=plural(nodes.length,'tab')+' · '+plural(roots.length,'tree')+(isMap?' · '+plural(windows.length,'window'):'')
   const kids=new Map()
   for(const n of nodes){
     if(!kids.has(n.parent)) kids.set(n.parent,[])
     kids.get(n.parent).push(n)
   }
   for(const id of folded) if(!kids.has(id)) folded.delete(id)
+  $('expand').hidden=!folded.size
+  if(menu.open){
+    const n=nodes.find(n=>n.id===menuId)
+    if(n) nodeActions(n,kids.get(n.id)?.length)
+    else menu.close()
+  }
   const hasActive=new Set()
   for(const node of nodes.slice().reverse()) if(node.active || hasActive.has(node.id)) hasActive.add(node.parent)
   function card(n){
     const row=el('div','row'+(n.active?' active':'')+(n.focused?' focused':'')+(n.orphan?' orphan':''))
     row.dataset.id=n.id
     const k=kids.get(n.id)?.length || 0, closed=folded.has(n.id)
-    const fold=button('fold',k?(closed?'▸':'▾'):'•',k?(closed?'Expand branch':'Collapse branch'):'Leaf',()=>{
-      if(closed) folded.delete(n.id); else folded.add(n.id)
-      render()
-    })
+    if(isMap && mode==='nodes'){
+      const info=[n.label,n.title,'Window '+(windows.indexOf(n.windowId)+1),n.active?'Active':'',n.orphan?'Orphan':''].filter(Boolean).join(' · ')
+      const dot=button('node',closed?'+':'',info,()=>nodeActions(n,k))
+      dot.setAttribute('aria-haspopup','dialog')
+      if(closed && hasActive.has(n.id)) row.classList.add('containsActive')
+      row.append(dot)
+      return row
+    }
+    const fold=button('fold',k?(closed?'▸':'▾'):'•',k?(closed?'Expand branch':'Collapse branch'):'Leaf',()=>toggle(n.id))
     fold.disabled=!k
     if(k) fold.setAttribute('aria-expanded',!closed)
     const go=button('jump','',[n.label,n.title,n.url].filter(Boolean).join('\n'),()=>act('jump',n))
@@ -130,46 +177,97 @@ function render(){
     for(const root of roots) surface.append(branch(root))
     return
   }
-  scene=layout(nodes,folded)
+  const cards=new Map()
+  const dims=mode==='nodes' ? {cardWidth:40,cardHeight:40,gapX:96,gapY:40}
+    : {cardWidth:320,cardHeight:mode==='titles'?72:98,gapX:56,gapY:24}
+  const heights=new Map()
+  const hidden=new Set()
+  for(const n of nodes){
+    if(folded.has(n.parent)||hidden.has(n.parent)){hidden.add(n.id);continue}
+    const row=card(n)
+    row.style.width=dims.cardWidth+'px'
+    cards.set(n.id,row)
+    surface.append(row)
+  }
+  if(mode==='detail') for(const [id,row] of cards) heights.set(id,row.offsetHeight)
+  scene=layout(nodes,folded,{...dims,heights})
   const ns='http://www.w3.org/2000/svg', links=document.createElementNS(ns,'svg')
   links.classList.add('links')
   for(const [a,b] of scene.edges){
     const p=scene.points.get(a),q=scene.points.get(b),path=document.createElementNS(ns,'path')
-    const mid=p.x+277
-    path.setAttribute('d','M'+(p.x+246)+' '+(p.y+45)+' C'+mid+' '+(p.y+45)+' '+mid+' '+(q.y+45)+' '+q.x+' '+(q.y+45))
+    const mid=(p.x+p.w+q.x)/2, start=p.y+p.h/2, end=q.y+q.h/2
+    path.setAttribute('d','M'+(p.x+p.w)+' '+start+' C'+mid+' '+start+' '+mid+' '+end+' '+q.x+' '+end)
     path.setAttribute('fill','none');path.setAttribute('stroke','#90afa3');path.setAttribute('stroke-width','2')
+    path.setAttribute('vector-effect','non-scaling-stroke')
     links.append(path)
   }
-  surface.append(links)
-  for(const n of nodes){
-    const p=scene.points.get(n.id)
-    if(!p) continue
-    const row=card(n)
+  surface.prepend(links)
+  for(const [id,row] of cards){
+    const p=scene.points.get(id)
     row.style.left=p.x+'px';row.style.top=p.y+'px'
-    surface.append(row)
   }
   if(!nodes.length) initialized=false
-  else if(!initialized){fit();initialized=true}
+  else if(!initialized){initialized=true;fit();return}
   transform()
 }
 function transform(){
   surface.style.transform='translate('+x+'px,'+y+'px) scale('+z+')'
+  surface.style.setProperty('--marker',z<.2?8/z+'px':'0px')
   view.style.backgroundPosition=x+'px '+y+'px'
-  $('scale').textContent=Math.round(z*100)+'%'
+  $('scale').textContent=(z<.1?(z*100).toFixed(1):Math.round(z*100))+'%'
 }
 function fit(){
   if(!scene?.width) return
-  z=Math.max(.015,Math.min(1,(view.clientWidth-60)/scene.width,(view.clientHeight-60)/scene.height))
+  const space=()=>Math.min((view.clientWidth-60)/scene.width,(view.clientHeight-60)/scene.height)
+  if(view.dataset.level!=='titles'){z=1;render()}
+  z=Math.min(1,space())
+  if(z<.75){
+    z=.55;render()
+    z=Math.max(.001,Math.min(.65,space()))
+  }
   x=(view.clientWidth-scene.width*z)/2
   y=(view.clientHeight-scene.height*z)/2
   transform()
 }
 function zoom(factor,cx=view.clientWidth/2,cy=view.clientHeight/2){
-  const next=Math.max(.015,Math.min(2,z*factor))
-  x=cx-(cx-x)*next/z;y=cy-(cy-y)*next/z;z=next
+  const next=Math.max(.001,Math.min(2.5,Math.round(z*factor*10000)/10000))
+  const wx=(cx-x)/z, wy=(cy-y)/z
+  if(level(next)!==level(z) && scene?.points.size){
+    // Keep the nearest node anchored while cards change size and spacing.
+    let anchor,dist=Infinity
+    for(const [id,p] of scene.points){
+      const dx=p.x+p.w/2-wx, dy=p.y+p.h/2-wy
+      if(dx*dx+dy*dy<dist){dist=dx*dx+dy*dy;anchor={id,dx:dx*z,dy:dy*z}}
+    }
+    z=next;render()
+    const p=scene.points.get(anchor.id)
+    x=cx+anchor.dx-(p.x+p.w/2)*z;y=cy+anchor.dy-(p.y+p.h/2)*z
+  }else{
+    x=cx-wx*next;y=cy-wy*next;z=next
+    if(view.dataset.level!==level(z))render()
+  }
   transform()
 }
 if(isMap){
+  for(const b of $('levels').children)b.onclick=()=>{
+    zoom(({nodes:.55,titles:1,detail:1.25})[b.dataset.level]/z)
+    if(scene.width*z<view.clientWidth-60)x=(view.clientWidth-scene.width*z)/2
+    if(scene.height*z<view.clientHeight-60)y=(view.clientHeight-scene.height*z)/2
+    transform()
+  }
+  $('locate').onclick=()=>{
+    const active=state.nodes.filter(n=>n.active).sort((a,b)=>Number(b.focused)-Number(a.focused))
+    if(!active.length)return
+    const n=active[(active.findIndex(n=>n.id===lastFound)+1)%active.length]
+    lastFound=n.id
+    const index=new Map(state.nodes.map(node=>[node.id,node]))
+    for(let p=n.parent;p!=null;p=index.get(p)?.parent)folded.delete(p)
+    z=Math.max(.55,z);render()
+    const p=scene.points.get(n.id)
+    x=view.clientWidth/2-(p.x+p.w/2)*z;y=view.clientHeight/2-(p.y+p.h/2)*z
+    transform()
+    surface.querySelector('[data-id="'+n.id+'"] :is(.jump,.node)')?.focus({preventScroll:true})
+  }
   $('in').onclick=()=>zoom(1.2)
   $('out').onclick=()=>zoom(1/1.2)
   $('fit').onclick=fit

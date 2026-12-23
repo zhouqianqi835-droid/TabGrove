@@ -6,9 +6,21 @@ Track where your tabs came from while exploring a web page or a local HTML app. 
 
 1. In Edge or Chrome, open `edge://extensions` or `chrome://extensions`. Enable **Developer mode**, click **Load unpacked** and choose the [extension](extension) directory. No build is required.
 2. For local HTML, open **Details** and enable **Allow access to file URLs** for TabGrove and Open Anyway. If using the paired Open Anyway folder, reload that extension and refresh the HTML page.
-3. Pin TabGrove. Click its green branch icon to open the side panel. On a web page or HTML file choose **Track this tab** or press **Alt+Shift+G**.
+3. Pin TabGrove. Click the green branch icon or press **Alt+Shift+M** to open or focus the map. Choose **Track this tab** for the active page in the last browsing window, or press **Alt+Shift+G** on the page itself.
 4. Middle-click a link. To test a button without a URL, open [the sample file](tests/sample.html) locally with the paired Open Anyway extension and middle-click its button.
-5. Choose **Tree map** for a separate window. Drag blank space to pan. Scroll to zoom. **Fit** or double-clicking the background brings all expanded branches into view. **Full screen** enlarges the map.
+5. Choose **Sidebar** on the map or press **Alt+Shift+J** in a browsing window for the compact tree. Return with **Tree map**. Drag blank space to pan. Scroll to zoom. **Fit** or double-clicking the background brings all expanded branches into view. **Full screen** enlarges the map.
+
+After updating, reload the extension once on the Extensions page. Reloading clears the session tree and leaves the browser tabs open. If a shortcut is unassigned, set it under `edge://extensions/shortcuts` or `chrome://extensions/shortcuts`.
+
+## Map detail
+
+Zoom with the wheel or choose a preset at the top. **Find active** centers each active tracked tab in turn, expanding its ancestors if needed.
+
+| Zoom | What you see |
+| --- | --- |
+| Below 75% · Nodes | Green marks active tabs. Click a circle to see its name, jump, fold a branch, stop tracking or close the tab. |
+| 75% to below 120% · Titles | One line per title with actions beside it. Hover to read a longer name. |
+| 120% and up · Full titles | Cards grow to wrap the full name and show page information. |
 
 | Control | Effect |
 | --- | --- |

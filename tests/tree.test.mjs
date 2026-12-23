@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {add,byTab,children,fresh,drop,handoff,layout} from '../extension/tree.mjs'
+import {add,byTab,children,fresh,drop,handoff,layout,level} from '../extension/tree.mjs'
+
+test('semantic zoom switches at 75% and 120%',()=>{
+  assert.deepEqual([.2,.749,.75,1,1.199,1.2,2].map(level),
+    ['nodes','nodes','titles','titles','titles','detail','detail'])
+})
+test('variable height cards leave room for wrapped titles in all branches',()=>{
+  const s=fresh()
+  add(s,1);add(s,2,1);add(s,3,1);add(s,4,2);add(s,5)
+  const {points,height}=layout(s.nodes,new Set(),{heights:new Map([[2,280],[3,140],[5,300]])})
+  const [p,a,b,c,d]=[1,2,3,4,5].map(i=>points.get(i))
+  assert.equal(a.y+a.h+28,b.y)
+  assert.equal(c.y+c.h/2,a.y+a.h/2)
+  assert.equal(d.y+d.h,height)
+  assert(d.y>=p.y+p.h+28)
+})
 
 test('tracking is opt in, with duplicate-safe opener events',()=>{
   const s=fresh()

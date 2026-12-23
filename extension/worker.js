@@ -21,7 +21,7 @@ async function guard(tabId,on) {
 }
 async function decorate(s,tabId) {
   const n = byTab(s,tabId), k = count(s,n)
-  const msg = k ? 'Closing leaves '+k+' direct child tab'+(k===1?'':'s')+' orphaned' : 'Open TabGrove'
+  const msg = 'Open TabGrove map (Alt+Shift+M)' + (k ? ' · Closing leaves '+k+' direct child tab'+(k===1?'':'s')+' orphaned' : '')
   await Promise.all([
     action.setBadgeText({tabId,text:k ? String(k) : n ? '•' : ''}).catch(ignore),
     action.setBadgeBackgroundColor({tabId,color:k?'#ad571b':'#097464'}).catch(ignore),
@@ -70,22 +70,25 @@ tabs.onUpdated.addListener((id,info)=>{
   if (info.title!==undefined || info.url || info.status==='complete') refresh()
 })
 for (const e of [tabs.onActivated,tabs.onAttached,tabs.onDetached,windows.onFocusChanged]) e.addListener(refresh)
-runtime.onInstalled.addListener(()=>chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}))
-chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}).catch(ignore)
+chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:false}).catch(ignore)
+action.onClicked.addListener(()=>serial(openMap))
 
 async function openMap(){
-  const existing = (await tabs.query({})).find(t=>t.url===mapURL)
+  const existing = (await tabs.query({})).find(t=>t.url===mapURL || t.pendingUrl===mapURL)
   if (existing) return jump(existing)
   await windows.create({type:'popup',url:mapURL,width:1140,height:780,focused:true})
 }
 async function jump(tab) {
   await tabs.update(tab.id,{active:true})
-  await windows.update(tab.windowId,{focused:true})
+  const w=await windows.get(tab.windowId)
+  if (w.state==='minimized') await windows.update(w.id,{state:'normal'})
+  await windows.update(w.id,{focused:true})
 }
-chrome.commands.onCommand.addListener((command,tab)=>serial(async()=>{
-  if (command==='map') return openMap()
-  if (command==='track') return track(tab || (await tabs.query({active:true,lastFocusedWindow:true}))[0])
-}))
+chrome.commands.onCommand.addListener((command,tab)=>{
+  if (command==='sidebar' && tab) return chrome.sidePanel.open({windowId:tab.windowId}).catch(ignore)
+  if (command==='map') return serial(openMap)
+  if (command==='track') return serial(async()=>track(tab || (await tabs.query({active:true,lastFocusedWindow:true}))[0]))
+})
 
 // The user-installed companion is the only ID admitted by externally_connectable.
 runtime.onMessageExternal.addListener((m,sender,reply)=>{
@@ -101,14 +104,14 @@ runtime.onMessageExternal.addListener((m,sender,reply)=>{
 async function snapshot(win) {
   const s=await read(), list=await tabs.query({})
   const live=new Map(list.map(t=>[t.id,t]))
-  const current=list.find(t=>t.windowId===win && t.active)
-  const focused=(await windows.getLastFocused()).id
+  const focused=(await windows.getLastFocused({windowTypes:['normal']}).catch(()=>null))?.id
+  const current=list.find(t=>t.windowId===(win??focused) && t.active)
   const nodes=s.nodes.map(n=>{
     const t=live.get(n.tab)
     return {...n, title:t?.title || 'Opening…', url:t?.url || '', windowId:t?.windowId,
       active:!!t?.active, focused:!!t?.active && t.windowId===focused}
   })
-  return {nodes, current:current?.id, eligible:!!allowed(current), file:current?.url?.startsWith('file:'),
+  return {nodes, current:current?.id, browser:current?.windowId, currentTitle:current?.title, eligible:!!allowed(current), file:current?.url?.startsWith('file:'),
     fileAccess:await chrome.extension.isAllowedFileSchemeAccess()}
 }
 async function handle(m) {
