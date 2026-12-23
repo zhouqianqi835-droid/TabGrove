@@ -2,6 +2,32 @@
 export const fresh = () => ({ next: 1, nodes: [] })
 export const byTab = (s, tab) => s.nodes.find(n => n.tab === tab)
 export const children = (s, id) => s.nodes.filter(n => n.parent === id)
+export function subtree(s,id){
+  const selected=new Set([id])
+  return s.nodes.filter(n=>{
+    if(n.id!==id && !selected.has(n.parent)) return false
+    selected.add(n.id)
+    return true
+  })
+}
+export const signature=nodes=>nodes.map(n=>[n.id,n.tab,n.parent].join(':')).join('|')
+export function outline(nodes,folded){
+  const groups=new Map(),out=[]
+  for(const n of nodes){
+    if(!groups.has(n.parent))groups.set(n.parent,[])
+    groups.get(n.parent).push(n)
+  }
+  const stack=(groups.get(null)||[]).map(n=>({n,depth:0,indent:0})).reverse()
+  while(stack.length){
+    const entry=stack.pop()
+    out.push(entry)
+    const {n,depth,indent}=entry
+    if(folded.has(n.id))continue
+    const kids=groups.get(n.id)||[]
+    for(let i=kids.length-1;i>=0;i--)stack.push({n:kids[i],depth:depth+1,indent:indent+Number(kids.length>1)})
+  }
+  return out
+}
 export function add(s, tab, from = null, label = '') {
   if (!Number.isInteger(tab) || byTab(s, tab)) return
   const parent = from == null ? null : byTab(s, from)

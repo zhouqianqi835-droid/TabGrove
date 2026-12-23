@@ -1,57 +1,67 @@
-// Edge controls its native sidebar position. A separate left window works
-// without modifying web pages or injecting a privileged frame into them.
-const {windows,storage,sidePanel,runtime}=chrome
-const getDock=async()=> (await storage.session.get('leftDock')).leftDock
-const find=id=>windows.get(id).catch(()=>null)
-const bounds=w=>({left:w.left,top:w.top,width:w.width,height:w.height})
-const near=(a,b)=>Object.keys(bounds(a)).every(key=>Math.abs(a[key]-b[key])<=3)
-
-async function restore(dock){
-  const host=await find(dock.host)
-  if(!host || host.state!=='normal' || !near(host,dock.adjusted)) return
-  if(dock.maximized) await windows.update(dock.host,{state:'maximized'})
-  else await windows.update(dock.host,dock.before)
+// A rail follows the active tab in the selected window. Only inject after opt-in.
+const {tabs,storage,runtime,windows,scripting}=chrome
+const key=id=>'rail-'+id
+const ignore=()=>{}
+export async function hasRail(win){return (await storage.session.get(key(win)))[key(win)]}
+export const removed=win=>storage.session.remove(key(win))
+// Query active tabs after bursts of events. A suspended worker loses in-memory tab IDs.
+let pending
+export function notifyRails(){
+  if(pending)return
+  pending=setTimeout(async()=>{
+    pending=null
+    const active=await tabs.query({active:true,windowType:'normal'})
+    const sides=await storage.session.get(active.map(t=>key(t.windowId)))
+    for(const t of active)if(sides[key(t.windowId)])
+      tabs.sendMessage(t.id,{op:'changed'},{frameId:0}).catch(ignore)
+  },35)
 }
-export async function undock(){
-  const dock=await getDock()
-  if(!dock) return
-  await storage.session.remove('leftDock')
-  try {await restore(dock)}
-  finally {await windows.remove(dock.panel).catch(()=>{})}
+async function unmount(id){
+  await tabs.sendMessage(id,{op:'dismissRail'},{frameId:0}).catch(ignore)
 }
-export async function removed(id){
-  const dock=await getDock()
-  if(!dock || (id!==dock.host && id!==dock.panel)) return
-  await storage.session.remove('leftDock')
-  if(id===dock.host) await windows.remove(dock.panel).catch(()=>{})
-  else await restore(dock)
+export async function hideRail(win){
+  await removed(win)
+  const list=await tabs.query({windowId:win})
+  await Promise.all(list.map(t=>unmount(t.id)))
 }
-export async function openLeft(hostId){
-  const existing=await getDock()
-  if(existing && existing.host===hostId && await find(existing.panel)){
-    const panel=await windows.get(existing.panel)
-    if(panel.state==='minimized') await windows.update(panel.id,{state:'normal'})
-    await windows.update(hostId,{focused:true})
-    return windows.update(panel.id,{focused:true})
+let assets
+async function install(tab,side){
+  if(!tab || tab.incognito || !/^(file|https?):/.test(tab.url||''))throw Error('Select a web page or local file in the browser first.')
+  const previous=await tabs.sendMessage(tab.id,{op:'place',side,win:tab.windowId},{frameId:0}).catch(ignore)
+  if(!previous){
+    assets??=Promise.all(['panel.html','style.css'].map(file=>fetch(runtime.getURL(file)).then(r=>r.text())))
+    const [html,css]=await assets
+    const results=await scripting.executeScript({
+      target:{tabId:tab.id},args:[tab.windowId,side,html.split('<body>')[1].split('</body>')[0],css],
+      func:async(win,side,html,css)=>{
+        try{
+          const {mount}=await import(chrome.runtime.getURL('rail.mjs'))
+          await mount(win,side,html,css)
+          return 'ok'
+        }catch(e){return e.message}
+      }
+    })
+    if(results[0]?.result!=='ok')throw Error(results[0]?.result||'Tab changed. Reopen the sidebar.')
   }
-  const host=await windows.get(hostId)
-  if(host.type!=='normal'||!['normal','maximized'].includes(host.state))
-    throw Error('Open the left sidebar from a regular browser window outside full screen.')
-  if(host.width<820) throw Error('Widen your browser window to at least 820 pixels for the left sidebar.')
-  if(existing) await undock()
-  const before=bounds(host), maximized=host.state==='maximized'
-  const width=Math.min(380,Math.max(330,Math.round(host.width*.24)))
-  let panel
-  try{
-    if(maximized) await windows.update(hostId,{state:'normal'})
-    const adjusted=await windows.update(hostId,{...before,left:host.left+width,width:host.width-width,focused:true})
-    panel=await windows.create({url:runtime.getURL('panel.html?left='+hostId),type:'popup',
-      left:before.left,top:adjusted.top,height:adjusted.height,width,focused:true})
-    await storage.session.set({leftDock:{host:hostId,panel:panel.id,before,adjusted:bounds(adjusted),maximized}})
-    if(sidePanel.close) await sidePanel.close({windowId:hostId}).catch(()=>{})
-  }catch(error){
-    if(panel) await windows.remove(panel.id).catch(()=>{})
-    await windows.update(hostId,maximized?{state:'maximized'}:before).catch(()=>{})
-    throw error
+}
+export async function openRail(win,side){
+  if(!['left','right'].includes(side))throw Error('Select a sidebar position.')
+  const [tab]=await tabs.query({windowId:win,active:true})
+  const old=await hasRail(win)
+  await storage.session.set({[key(win)]:side})
+  try{await install(tab,side)}
+  catch(e){
+    if(old)await storage.session.set({[key(win)]:old})
+    else await removed(win)
+    throw e
   }
+  if(chrome.sidePanel.close)await chrome.sidePanel.close({windowId:win}).catch(ignore)
+  await windows.update(win,{focused:true})
+}
+export async function syncRail(id,moved=false){
+  const tab=await tabs.get(id).catch(ignore)
+  if(!tab)return
+  const side=await hasRail(tab.windowId)
+  if(!side){if(moved)await unmount(id);return}
+  if(tab.active && tab.status==='complete') await install(tab,side).catch(ignore)
 }

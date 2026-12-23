@@ -2,6 +2,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {add,byTab,children,fresh,drop,handoff,layout,level} from '../extension/tree.mjs'
 import {colorsFor,ink,palette} from '../extension/colors.mjs'
+import {subtree,signature,outline} from '../extension/tree.mjs'
+import {controls,actionFor,binding} from '../extension/controls.mjs'
+test('long single-child paths only indent at actual forks',()=>{
+  const nodes=Array.from({length:2000},(_,i)=>({id:i+1,parent:i||null}))
+  assert.equal(outline(nodes,new Set()).at(-1).indent,0)
+  nodes.push({id:2001,parent:1})
+  assert.equal(outline(nodes,new Set())[1999].indent,1)
+  assert.deepEqual(outline(nodes,new Set([2])).map(x=>x.n.id),[1,2,2001])
+})
+test('subtrees exclude siblings and confirmation changes even at the same count',()=>{
+  const s=fresh()
+  add(s,10);add(s,20,10);add(s,30,10);add(s,40,20);add(s,50,40)
+  assert.deepEqual(subtree(s,2).map(n=>n.tab),[20,40,50])
+  const original=signature(subtree(s,2))
+  drop(s,50);add(s,60,40)
+  assert.notEqual(signature(subtree(s,2)),original)
+})
+test('disabled modifier clicks never fall back to closing a single tab',()=>{
+  const gesture={ctrlKey:true,shiftKey:true}
+  assert.equal(actionFor('close',gesture,controls()),'closeTree')
+  assert.equal(actionFor('forget',gesture,controls()),'forgetTree')
+  assert.equal(actionFor('close',gesture,controls({enabled:{closeTree:false}})),null)
+  assert.equal(actionFor('close',gesture,controls({modifier:''})),null)
+  assert.equal(binding({code:'KeyU',altKey:true,shiftKey:true}),'Alt+Shift+U')
+})
 
 test('branch colors inherit through new descendants, node overrides stay local',()=>{
   const s=fresh(),colors=palette('Grove')

@@ -1,6 +1,6 @@
 # TabGrove project overview
 
-**Version 0.3.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
+**Version 0.4.0** · [Public repository](https://github.com/zhouqianqi835-droid/TabGrove) · Chromium Manifest V3 · JavaScript, HTML and CSS · No build step
 
 ## Purpose and decisions
 
@@ -8,7 +8,7 @@ The primary use case is browsing AI-generated standalone HTML files. Many button
 
 - Tracking starts explicitly from the side panel or keyboard. Existing tabs are never retroactively attached. Several independent roots can coexist.
 - Chrome and Edge expose an opener or navigation source on many new tabs. TabGrove follows those relationships for tracked sources, including ordinary middle-click, Ctrl-click and other openings with a known source. The APIs do not consistently identify the exact mouse button. Tabs with no known source remain untracked.
-- A node follows its tab across navigation and window moves. A detached child becomes an orphan root. Never cascade-close descendants or silently attach them to a grandparent.
+- A node follows its tab across navigation and window moves. A detached child becomes an orphan root. Only an explicit, confirmed subtree action may remove descendants.
 - The sidebar is compact. The map opens in a separate window to leave the active tab in each browsing window visible. Both UIs use one shared tree. Folding and camera position are local to each UI.
 - This is a session tool. There is no cloud sync, saved page content, closed-tab archive, automatic restoration or continuous browsing history.
 
@@ -20,7 +20,8 @@ The primary use case is browsing AI-generated standalone HTML files. Many button
 | [extension/tree.mjs](extension/tree.mjs) | Stable IDs, insertion, removal, handoff and map coordinates |
 | [extension/worker.js](extension/worker.js) | Serializes mutations, consumes browser events, decorates parents, validates actions and returns snapshots |
 | [extension/guard.js](extension/guard.js) | Temporary on-page parent warning and browser leave guard |
-| [extension/dock.mjs](extension/dock.mjs) | Left companion window, recorded browser bounds and conditional restoration on close |
+| [extension/dock.mjs](extension/dock.mjs), [rail.mjs](extension/rail.mjs) | Per-window opt-in, in-page sidebar mounting, sizing and removal |
+| [extension/controls.mjs](extension/controls.mjs) | Feature toggles, default keys and modified click handling |
 | [extension/colors.mjs](extension/colors.mjs) | Palette defaults, foreground contrast, node and branch overrides |
 | [extension/panel.html](extension/panel.html), [panel.js](extension/panel.js), [style.css](extension/style.css) | Shared sidebar and map, SVG connections, dialog, zoom, pan and full screen |
 | [integrations/](integrations) | Optional Open Anyway integration. The upstream extension is maintained separately. |
@@ -36,7 +37,15 @@ The toolbar icon and Alt+Shift+M open or focus a single map window. The Sidebar 
 
 The map uses three display levels. Below 75%, circles open an action dialog. From 75% to below 120%, cards use a single title line with visible actions. At 120% and above, wrapped text determines each card's height. The layout first measures branch heights, then centers parents over their branch spans. SVG curves join the centers of facing edges. Crossing a threshold preserves the screen position of the node nearest the zoom point. Fit tries single-line titles first and switches to circles for larger trees.
 
-Global colors and sidebar position live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance uses the parent-first ordering of the nodes array. The native Edge panel on the tested installation exposes a side getter only. Left placement uses a separate popup next to a resized browser window. Closing the companion restores the browser if its position and size still match the adjusted bounds. Reloading the extension clears the recorded bounds.
+Global colors, sidebar position, width, detail level and controls live in local extension storage. Individual node and branch colors live on session nodes. Color inheritance and subtree selection use the parent-first ordering of the nodes array.
+
+Left and Right inject a closed shadow root in the active page and reserve space using an adopted style sheet. The worker tracks open sidebars per window in session storage and mounts them on activation or navigation. Edge controls its own native panel, which remains available on restricted pages. The in-page modes need site access and may overlap fixed layouts. For local HTML enable file URL access. Close any pre-0.4 left companion before upgrading.
+
+The sidebar uses an iterative depth-first outline. Only forks increase indentation and a width budget caps the offset. Compact mode hides titles automatically below 186 CSS pixels. Middle-drag scrolls the outline or pans the map. The target button cycles through active tabs and expands folded ancestors.
+
+The node menu offers Close subtree and Stop tracking subtree. The worker checks the action's enabled flag and compares the confirmed list of node IDs, tab IDs and parents with the current branch before acting. A changed branch needs a new confirmation. Stop tracking only changes tree membership. Close removes tabs, checks which survived and restores relevant guards. Single-node actions still orphan children.
+
+The Controls & shortcuts dialog stores enabled flags separately from tree key bindings. An empty binding means no key. Missing values use defaults. Ctrl+Shift with a click on × or − applies to the whole branch by default. The shared modifier can also be cleared. Browser-level shortcuts are read through the commands API and managed in the browser editor.
 
 ## Why Open Anyway needs a handoff
 
@@ -63,4 +72,4 @@ This updates the companion's background and content scripts, copies the messagin
 
 Run `node --test tests/tree.test.mjs` for model and layout coverage. To run [tests/browser.cjs](tests/browser.cjs), make Playwright available to Node, set `EDGE` to the Edge executable, `COMPANION` to the paired folder and `SAMPLE` to the absolute path of [tests/sample.html](tests/sample.html). Run `node /path/to/TabGrove/tests/browser.cjs` from a scratch directory. The test creates a disposable Edge profile and screenshots. It loads the sidebar document in a test tab, so native sidebar placement and pinning still require a manual browser check.
 
-The browser test covers two repeated button clicks, a native link, sibling preservation, jump, folding, full screen, zoom, drag, two active windows, cancel and confirm, orphan handling, a browser leave prompt after interaction, and leaf close. In the real sidebar, verify the toolbar icon, file access, and shortcuts on the target browser. Before changing the model, preserve the handoff and orphan tests. Possible later improvements include manual names for similar views and faster rendering for very large trees.
+The browser test covers two repeated button clicks, a native link, sibling preservation, jump, folding, full screen, zoom, drag, two active windows, cancel and confirm, orphan handling, a browser leave prompt after interaction and leaf close. It also exercises left and right in-page views, resizing, a 120-level chain, middle-drag, folded subtree actions, disabled actions, remapping and clearing a shortcut. The outline unit test covers a 2,000-level chain. In the real sidebar, verify the toolbar icon, file access and shortcuts on the target browser.

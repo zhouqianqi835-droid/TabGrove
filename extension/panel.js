@@ -1,14 +1,36 @@
-import {layout,level} from './tree.mjs'
+import {layout,level,outline} from './tree.mjs'
 import {fields,palettes,palette,colorsFor,ink} from './colors.mjs'
-const hostParam=new URLSearchParams(location.search).get('left')
-const isLeft=hostParam!==null
-const $=id=>document.getElementById(id)
-const isMap=location.search==='?map'
-document.body.classList.toggle('map',isMap)
-const win=isLeft?Number(hostParam):(await chrome.windows.getCurrent()).id
+import {featureNames,controls,binding,actionFor,defaultKeys} from './controls.mjs'
+export async function start(root,win){
+const $=id=>root.getElementById(id)
+const embedded=root!==document
+const isMap=!embedded && location.search==='?map'
+const container=embedded?root.querySelector('.panel'):document.body
+container.classList.toggle('map',isMap)
+container.classList.toggle('embedded',embedded)
+$('hideRail').hidden=!embedded
+$('hideRail').onclick=()=>send('undock').catch(e=>notice(e.message))
 const view=$('viewport'), surface=$('surface'), folded=new Set()
 let state, scene, initialized=false, timer, noticeTimer, generation=0
 let x=30,y=30,z=1,drag
+let pan
+view.addEventListener('pointerdown',e=>{
+  if(e.button!==1 || !options.enabled.pan)return
+  e.preventDefault()
+  view.setPointerCapture(e.pointerId)
+  pan={id:e.pointerId,left:e.clientX,top:e.clientY,x,y,scroll:view.scrollTop}
+  view.classList.add('panning')
+},true)
+view.addEventListener('pointermove',e=>{
+  if(!pan || e.pointerId!==pan.id)return
+  const dx=e.clientX-pan.left,dy=e.clientY-pan.top
+  if(isMap){x=pan.x+dx;y=pan.y+dy;transform()}
+  else view.scrollTop=pan.scroll-dy
+})
+view.addEventListener('lostpointercapture',()=>{pan=null;view.classList.remove('panning')})
+for(const type of ['mousedown','auxclick'])view.addEventListener(type,e=>{
+  if(e.button===1 && options.enabled.pan){e.preventDefault();e.stopPropagation()}
+},true)
 function notice(text){
   $('notice').textContent=text
   $('notice').hidden=false
@@ -30,7 +52,8 @@ async function refresh(){
     render()
   } catch(e) {notice(e.message)}
 }
-chrome.runtime.onMessage.addListener(m=>{if(m.op==='changed') later()})
+function onMessage(m){if(m.op==='place' || (m.op==='changed' && (!embedded || !document.hidden))) later()}
+chrome.runtime.onMessage.addListener(onMessage)
 function el(name,cls,text){
   const e=document.createElement(name)
   if(cls) e.className=cls
@@ -46,9 +69,23 @@ function button(cls,text,title,fn){
 }
 async function act(op,n={},confirmed){
   try {
+    if(options.enabled[op]===false)return
     const r=await send(op,{id:n.id,tab:n.tab,confirmed,win:op==='track'?state.browser:win})
     if (r?.confirm) {
       const k=r.confirm, closing=op==='close', d=$('confirm')
+      if(r.members){
+        const count=k+' tab'+(k===1?'':'s')
+        const closingTree=op==='closeTree'
+        d.querySelector('h2').textContent=closingTree?'Close '+count+'?':'Stop tracking '+count+'?'
+        d.querySelector('p').textContent=(confirmed?'The branch changed. Review the new selection. ':'')+
+          '“'+(n.label||n.title).slice(0,110)+'” and all its descendants, including folded tabs, '+
+          (closingTree?'will close. Unsaved work may be lost.':'will leave the tree. All tabs will stay open.')
+        $('accept').textContent=closingTree?'Close '+count:'Stop tracking'
+        $('accept').onclick=()=>{d.close();act(op,n,r.members)}
+        $('cancel').onclick=()=>d.close()
+        d.showModal()
+        return
+      }
       d.querySelector('h2').textContent=closing?'Close this parent tab?':'Stop tracking this parent?'
       d.querySelector('p').textContent=k+' direct child tab'+(k===1?'':'s')+' will become orphaned. Each will stay open as a separate root with its descendants.'+(closing?'':' The parent will also stay open.')
       $('accept').textContent=closing?'Close parent':'Stop tracking'
@@ -60,14 +97,14 @@ async function act(op,n={},confirmed){
 }
 $('track').onclick=()=>act('track',{tab:state.current})
 $('map').onclick=()=>act('map')
-let colors=palette('Grove'),side='native'
+let colors=palette('Grove'),side='right',options=controls(),density=1
 const settings=$('settings')
 function applyColors(){
   for(const key of Object.keys(fields)){
-    document.documentElement.style.setProperty('--c-'+key,colors[key])
+    container.style.setProperty('--c-'+key,colors[key])
     $('color-'+key).value=colors[key]
   }
-  document.documentElement.style.setProperty('--active-ink',ink(colors.active))
+  container.style.setProperty('--active-ink',ink(colors.active))
   for(const item of $('presets').children) item.setAttribute('aria-pressed',Object.keys(fields).every(k=>colors[k]===palette(item.title)[k]))
   if(state) render()
 }
@@ -78,9 +115,8 @@ function saveColors(next){
 }
 function setPosition(value){
   side=value
-  $('left').setAttribute('aria-pressed',side==='left')
-  $('native').setAttribute('aria-pressed',side!=='left')
-  $('showSide').textContent=side==='left'?'Open left sidebar':'Open browser sidebar'
+  for(const id of ['left','right','native'])$(id).setAttribute('aria-pressed',side===id)
+  $('showSide').textContent=side==='native'?'Open browser sidebar':'Open '+side+' sidebar'
 }
 for(const [key,title] of Object.entries(fields)){
   const label=el('label','swatch',title),input=el('input')
@@ -93,16 +129,26 @@ for(const [name,values] of Object.entries(palettes)){
   for(const c of values.slice(0,3)){const sw=el('i');sw.style.background=c;b.append(sw)}
   $('presets').append(b)
 }
-const prefs=await chrome.storage.local.get(['colors','sidebarSide'])
+const prefs=await chrome.storage.local.get(['colors','sidebarSide','controls','density'])
+options=controls(prefs.controls)
+density=prefs.density??1
 colors={...colors,...prefs.colors}
 applyColors()
-setPosition(prefs.sidebarSide||'native')
-chrome.storage.onChanged.addListener((changes,area)=>{
+setPosition(prefs.sidebarSide||'right')
+function onPreferences(changes,area){
   if(area!=='local') return
   if(changes.colors){colors=changes.colors.newValue||palette('Grove');applyColors()}
-  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'native')
-})
-for(const id of ['left','native']) $(id).onclick=()=>{
+  if(changes.sidebarSide)setPosition(changes.sidebarSide.newValue||'right')
+  if(changes.density)density=changes.density.newValue??1
+  if(changes.controls){
+    options=controls(changes.controls.newValue)
+    if($('confirm').open)$('confirm').close()
+    showControls()
+  }
+  if(state && (changes.density||changes.controls))render()
+}
+chrome.storage.onChanged.addListener(onPreferences)
+for(const id of ['left','right','native']) $(id).onclick=()=>{
   setPosition(id)
   chrome.storage.local.set({sidebarSide:id}).catch(e=>notice(e.message))
 }
@@ -113,18 +159,19 @@ $('showSide').onclick=$('sidebar').onclick=async()=>{
   settings.close()
   if(!state?.browser)return notice('Select a browser window first.')
   try {
-    if(side==='left')return await send('left',{win:state.browser})
+    if(side!=='native')return await send('rail',{win:state.browser,side})
+    if(embedded)return await send('native')
     await chrome.sidePanel.open({windowId:state.browser})
     await chrome.windows.update(state.browser,{focused:true})
-    await send('undock')
-  } catch(e) {notice(side==='left'?e.message:'Open the sidebar with Alt+Shift+J in your browsing window.')}
+    await send('undock',{win:state.browser})
+  } catch(e) {notice(e.message)}
 }
 $('expand').onclick=()=>{folded.clear();render();if(isMap) fit()}
 $('full').onclick=async()=>{
   try{if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen()}
   catch {notice('Use F11 for full screen.')}
 }
-document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'
+if(isMap)document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'
 function pathText(url){
   try {
     const u=new URL(url)
@@ -133,14 +180,132 @@ function pathText(url){
 }
 const menu=$('nodeMenu')
 let menuId, lastFound,styles
+let recording,observer,commands=[]
+const saveOptions=()=>chrome.storage.local.set({controls:options}).catch(e=>notice(e.message))
+function setShortcut(op,key){
+  options.keys[op]=key
+  recording=null
+  $('keyFeedback').textContent=key?'Shortcut saved.':'Shortcut cleared. Feature settings are unchanged.'
+  saveOptions()
+  showControls()
+}
+function showControls(){
+  $('features').replaceChildren()
+  for(const [op,title] of Object.entries(featureNames)){
+    const label=el('label','',title),toggle=el('input')
+    toggle.type='checkbox';toggle.id='enable-'+op;toggle.checked=options.enabled[op]
+    toggle.onchange=()=>{options.enabled[op]=toggle.checked;saveOptions()}
+    label.append(toggle);$('features').append(label)
+  }
+  $('mods').value=options.modifier
+  $('keyList').replaceChildren()
+  for(const op of Object.keys(defaultKeys)){
+    const label=el('div','keyRow',featureNames[op])
+    const b=button('',recording===op?'Press keys…':options.keys[op]||'No shortcut','Change '+featureNames[op],()=>{
+      $('keyFeedback').textContent=''
+      recording=op;showControls();$('bind-'+op).focus()
+    })
+    b.id='bind-'+op
+    const clear=button('','Clear','Clear shortcut for '+featureNames[op],()=>setShortcut(op,''))
+    clear.id='clear-'+op
+    clear.disabled=!options.keys[op] && recording!==op
+    const group=el('span')
+    group.append(b,clear)
+    label.append(group);$('keyList').append(label)
+  }
+  $('commandList').replaceChildren()
+  for(const c of commands.filter(c=>['map','sidebar','track'].includes(c.name))){
+    const line=el('label','',({map:'Open map',sidebar:'Sidebar',track:'Track tab'})[c.name])
+    line.append(el('b','',c.shortcut||'No shortcut'))
+    $('commandList').append(line)
+  }
+}
+$('controlsButton').onclick=async()=>{
+  settings.close()
+  $('controls').showModal()
+  $('keyFeedback').textContent=''
+  showControls()
+  commands=await send('commands')
+  showControls()
+}
+$('exitControls').onclick=()=>$('controls').close()
+$('controls').onclose=()=>{recording=null}
+$('mods').onchange=()=>{options.modifier=$('mods').value;saveOptions()}
+$('defaults').onclick=()=>{
+  $('keyFeedback').textContent='Default shortcuts restored. Feature settings are unchanged.'
+  recording=null;options.keys={...defaultKeys};options.modifier='Ctrl+Shift';saveOptions();showControls()
+}
+$('manageKeys').onclick=()=>send('shortcuts',{win:state.browser}).catch(()=>$('keyFeedback').textContent='Open edge://extensions/shortcuts to edit these keys.')
+function hotkey(e){
+  if(!e.isTrusted || e.repeat)return
+  if($('controls').open && recording){
+    e.preventDefault();e.stopPropagation()
+    if(e.key==='Escape'){recording=null;showControls();return}
+    const key=binding(e)
+    if(!key && e.key!=='Backspace')return
+    if(key && (commands.some(c=>c.shortcut===key)||Object.entries(options.keys).some(([k,v])=>k!==recording && v===key))){
+      $('keyFeedback').textContent='That shortcut is already assigned.'
+      return
+    }
+    setShortcut(recording,key);return
+  }
+  if(!state || $('controls').open || settings.open || $('confirm').open || e.target.matches?.('input,select,textarea'))return
+  const op=Object.keys(defaultKeys).find(k=>options.enabled[k] && options.keys[k] && options.keys[k]===binding(e))
+  if(!op)return
+  const id=menu.open?menuId:Number(root.activeElement?.closest('.row')?.dataset.id || surface.querySelector('.row:hover')?.dataset.id)
+  const n=state.nodes.find(n=>n.id===id)
+  if(!n)return
+  e.preventDefault();e.stopPropagation()
+  if(menu.open)menu.close()
+  act(op,n)
+}
+root.addEventListener('keydown',hotkey,true)
+if(!isMap){
+  let width
+  observer=new ResizeObserver(()=>{
+    if(width!==container.clientWidth){width=container.clientWidth;if(state)render()}
+  })
+  observer.observe(container)
+  function changeDensity(value){
+    density=Math.min(2,Math.max(0,value))
+    chrome.storage.local.set({density})
+    render()
+  }
+  $('less').onclick=()=>changeDensity(density-1)
+  $('more').onclick=()=>changeDensity(density+1)
+  $('densityLabel').onclick=()=>changeDensity((density+1)%3)
+  $('here').onclick=()=>{
+    const active=state.nodes.filter(n=>n.active).sort((a,b)=>Number(b.focused)-Number(a.focused))
+    if(!active.length)return
+    const n=active[(active.findIndex(n=>n.id===lastFound)+1)%active.length]
+    lastFound=n.id
+    const index=new Map(state.nodes.map(node=>[node.id,node]))
+    for(let p=n.parent;p!=null;p=index.get(p)?.parent)folded.delete(p)
+    render()
+    const row=surface.querySelector('[data-id="'+n.id+'"]')
+    view.scrollTop=row.offsetTop-view.clientHeight/2+row.offsetHeight/2
+    row.querySelector('.node,.jump').focus({preventScroll:true})
+  }
+  view.addEventListener('wheel',e=>{
+    if(!e.altKey)return
+    e.preventDefault()
+    changeDensity(density-Math.sign(e.deltaY))
+  },{passive:false})
+}
 function nodeActions(n,k){
   menuId=n.id
   $('nodeTitle').textContent=n.label||n.title
   $('nodeInfo').textContent=[n.active?'Active in this window':'',n.orphan?'Orphan':'',pathText(n.url)].filter(Boolean).join(' · ')
   const run=op=>()=>{menu.close();act(op,n)}
   $('visit').onclick=run('jump')
-  $('detach').onclick=run('forget')
-  $('remove').onclick=run('close')
+  for(const [id,op] of Object.entries({detach:'forget',remove:'close',detachTree:'forgetTree',removeTree:'closeTree'})){
+    const b=$(id)
+    b.hidden=!options.enabled[op]
+    b.onclick=e=>{
+      const action=op.endsWith('Tree')?op:actionFor(op,e,options)
+      if(action)run(action)()
+    }
+  }
   if(!menu.open){
     $('paint').replaceChildren()
     for(const [field,text] of [['nodeColor','This node'],['branchColor','Whole branch']]){
@@ -173,18 +338,30 @@ function render(){
   const {nodes,current,eligible,file,fileAccess}=state
   styles=colorsFor(nodes,colors)
   const mode=level(z)
+  const narrow=!isMap && container.clientWidth<186
+  const dots=isMap?mode==='nodes':density===0||narrow
+  const tracked=nodes.some(n=>n.tab===current)
+  if(!isMap){
+    $('map').setAttribute('aria-label','Open tree map')
+    $('track').setAttribute('aria-label',tracked?'Tracking this tab':'Track this tab')
+    container.dataset.density=dots?'nodes':density===1?'titles':'full'
+    container.classList.toggle('slim',narrow)
+    $('densityLabel').textContent=dots?'Nodes':density===1?'Titles':'Full titles'
+    $('less').disabled=dots
+    $('more').disabled=narrow||density===2
+    $('here').disabled=!nodes.some(n=>n.active)
+  }
   if(isMap){
     view.dataset.level=mode
     for(const b of $('levels').children)b.setAttribute('aria-pressed',b.dataset.level===mode)
     $('sidebar').disabled=!state.browser
     $('locate').disabled=!nodes.some(n=>n.active)
   }
-  const tracked=nodes.some(n=>n.tab===current)
   $('track').textContent=tracked?'✓ Tracking this tab':eligible?'＋ Track this tab':'Select a web page or HTML file'
   $('track').title=state.currentTitle||''
   $('track').disabled=tracked||!eligible
   $('hint').hidden=isMap || !file || fileAccess
-  $('hint').textContent='Enable Allow access to file URLs in TabGrove’s details for browser close warnings.'
+  $('hint').textContent='Enable Allow access to file URLs in TabGrove’s details for in-page sidebars and browser close warnings.'
   $('empty').hidden=!!nodes.length
   const roots=nodes.filter(n=>n.parent===null)
   const windows=[...new Set(nodes.map(n=>n.windowId))].sort((a,b)=>a-b)
@@ -214,7 +391,7 @@ function render(){
     row.classList.toggle('customNode',Boolean(n.nodeColor || style.branch))
     const k=kids.get(n.id)?.length || 0, closed=folded.has(n.id)
     row.oncontextmenu=e=>{e.preventDefault();nodeActions(n,k)}
-    if(isMap && mode==='nodes'){
+    if(dots){
       const info=[n.label,n.title,'Window '+(windows.indexOf(n.windowId)+1),n.active?'Active':'',n.orphan?'Orphan':''].filter(Boolean).join(' · ')
       const dot=button('node',closed?'+':'',info,()=>nodeActions(n,k))
       dot.setAttribute('aria-haspopup','dialog')
@@ -235,25 +412,53 @@ function render(){
     if(n.orphan) tags.append(el('span','orphanText','◇ Orphan'))
     go.append(tags)
     const actions=el('div','actions')
-    actions.append(button('forget','−','Stop tracking, keep tab open',()=>act('forget',n)),
-      button('close','×','Close tab',()=>act('close',n)))
+    for(const [op,symbol,title] of [['forget','−','Stop tracking, keep tab open'],['close','×','Close tab']]){
+      if(!options.enabled[op])continue
+      const hint=options.modifier && options.enabled[op+'Tree']?' · '+options.modifier+' + click: '+featureNames[op+'Tree']:''
+      actions.append(button(op,symbol,title+hint,e=>{
+        const action=actionFor(op,e,options)
+        if(action)act(action,n)
+        else notice('This modified action is off. Check Controls & shortcuts.')
+      }))
+    }
     row.append(fold,go,actions)
     return row
   }
+  const focused=root.activeElement?.closest('.row')?.dataset.id
   surface.replaceChildren()
   if(!isMap){
-    function branch(n){
-      const b=el('div','branch')
-      b.append(card(n))
-      if(kids.has(n.id) && !folded.has(n.id)){
-        const group=el('div','children')
-        group.style.setProperty('--branch',styles.get(n.id).line)
-        for(const c of kids.get(n.id)) group.append(branch(c))
-        b.append(group)
-      }
-      return b
+    const budget=Math.max(0,view.clientWidth-(dots?42:184))
+    const list=document.createDocumentFragment()
+    const visible=outline(nodes,folded)
+    for(const {n,depth,indent} of visible){
+      const row=card(n)
+      row.style.marginLeft=Math.min(indent*(dots?19:13),budget)+'px'
+      row.dataset.depth=depth
+      row.title='Level '+(depth+1)+' · '+(n.label||n.title)
+      if(depth)row.classList.add('linked')
+      list.append(row)
     }
-    for(const root of roots) surface.append(branch(root))
+    surface.append(list)
+    const positions=new Map()
+    const ns='http://www.w3.org/2000/svg'
+    const lines=document.createElementNS(ns,'svg')
+    lines.classList.add('stems')
+    for(const row of surface.children){
+      const id=Number(row.dataset.id)
+      positions.set(id,{x:row.offsetLeft+13,y:row.offsetTop,h:row.offsetHeight})
+    }
+    for(const {n} of visible){
+      const a=positions.get(n.parent),b=positions.get(n.id)
+      if(!a)continue
+      const path=document.createElementNS(ns,'path')
+      const start=a.y+a.h-(dots?4:0)
+      path.setAttribute('d',a.x===b.x?'M'+a.x+' '+start+'V'+(b.y+4):
+        'M'+a.x+' '+start+'V'+(b.y+b.h/2-4)+'q0 4 4 4H'+b.x)
+      path.setAttribute('stroke',styles.get(n.id).line)
+      lines.append(path)
+    }
+    surface.prepend(lines)
+    if(focused)surface.querySelector('[data-id="'+focused+'"] :is(.node,.jump)')?.focus({preventScroll:true})
     return
   }
   const cards=new Map()
@@ -365,3 +570,12 @@ if(isMap){
   view.ondblclick=e=>{if(!e.target.closest('button'))fit()}
 }
 refresh()
+return ()=>{
+  clearTimeout(timer)
+  clearTimeout(noticeTimer)
+  observer?.disconnect()
+  chrome.runtime.onMessage.removeListener(onMessage)
+  chrome.storage.onChanged.removeListener(onPreferences)
+  root.removeEventListener('keydown',hotkey,true)
+}
+}

@@ -5,12 +5,12 @@ Track where your tabs came from while exploring a web page or a local HTML app. 
 ## Try it
 
 1. In Edge or Chrome, open `edge://extensions` or `chrome://extensions`. Enable **Developer mode**, click **Load unpacked** and choose the [extension](extension) directory. No build is required.
-2. For local HTML, open **Details** and enable **Allow access to file URLs** for TabGrove and Open Anyway. If using the paired Open Anyway folder, reload that extension and refresh the HTML page.
+2. For local HTML, open **Details** and enable **Allow access to file URLs** for TabGrove and your optional middle-click extension. Refresh the HTML page.
 3. Pin TabGrove. Click the green branch icon or press **Alt+Shift+M** to open or focus the map. Choose **Track this tab** for the active page in the last browsing window, or press **Alt+Shift+G** on the page itself.
-4. Middle-click a link. To test a button without a URL, open [the sample file](tests/sample.html) locally with the paired Open Anyway extension and middle-click its button.
+4. Middle-click a link. To test a button without a URL, open [the sample file](tests/sample.html) locally with BranchClick or the paired Open Anyway extension and middle-click its button.
 5. Choose **Sidebar** on the map or press **Alt+Shift+J** in a browsing window for the compact tree. Return with **Tree map**. Drag blank space to pan. Scroll to zoom. **Fit** or double-clicking the background brings all expanded branches into view. **Full screen** enlarges the map.
 
-After updating, reload the extension once on the Extensions page. Reloading clears the session tree and leaves the browser tabs open. If a shortcut is unassigned, set it under `edge://extensions/shortcuts` or `chrome://extensions/shortcuts`.
+When upgrading, close the old left companion window first. Reload TabGrove once on the Extensions page and refresh your HTML page. Reloading clears the session tree and leaves the browser tabs open. Your preferences stay saved.
 
 ## Colors and sidebar position
 
@@ -18,7 +18,29 @@ Open **Appearance** from the map or the palette icon in the sidebar. Pick a pres
 
 Right-click a node or sidebar row to change **This node** or **Whole branch**. A branch colors its incoming line, its node and its descendants. New children inherit it. A node override takes precedence over its inherited color. In the overview, the active ring remains visible. Reset individual overrides in the node menu. They belong to the session tree.
 
-Choose **Left → Open left sidebar** to put a narrow companion window beside Edge. This uses part of the current browser window, which must be at least 820 pixels wide and outside full screen. Close the companion to restore the original bounds. Manually moved or resized browser windows keep their new bounds. Close the companion before reloading TabGrove. Choose **Edge sidebar → Open browser sidebar** for the native panel. The Sidebar button and Alt+Shift+J reuse the saved choice.
+Choose **Left** or **Right** and click **Open left sidebar** or **Open right sidebar**. These sidebars sit inside the page and follow tab changes in the same window. Drag the inner edge to resize, or double-click it to switch between compact and regular widths. **Alt+Shift+J** toggles the in-page sidebar.
+
+- Hold the **middle mouse button** and drag up or down to scroll the tree. You can also middle-drag the map in any direction.
+- Use **− / +** at the top or **Alt + wheel** to switch between nodes, titles and full titles. Narrow views automatically show nodes. Click a node for its name and actions.
+- **◎** finds the active tab, expanding its ancestors. Press again to cycle through other windows. Single-child chains run straight down so long branches stay visible.
+
+In-page sidebars reserve space by adjusting the page margin. Fixed page elements can overlap them. Choose **Native** for browser settings pages or sites where the in-page sidebar is unavailable or interferes with the layout. Edge controls the native panel's position and minimum width.
+
+## Subtrees and shortcuts
+
+Right-click a row or click a compact node to open its menu. Both subtree actions include the selected tab and all descendants, including folded ones. Check the tab count before confirming.
+
+| Action | Default modified click | Default tree shortcut |
+| --- | --- | --- |
+| Close subtree | Ctrl+Shift and click × | Alt+Shift+X |
+| Stop tracking subtree and keep the tabs open | Ctrl+Shift and click − | Alt+Shift+U |
+
+Use tree shortcuts with focus in TabGrove and a node focused or hovered. Open **Appearance → Controls & shortcuts** to customize them.
+
+- **Clear** leaves the action available from the menu. Set **Subtree modifier** to **Off** to turn off modified clicks too.
+- Uncheck a feature to disable the action and its shortcuts. Re-enabling it restores any saved binding.
+- Select a shortcut to record a new combination. **Reset tree shortcuts** restores the default keys and click modifier while preserving feature choices.
+- **Change or clear in browser** opens the browser shortcut editor for the map, sidebar and tracking commands.
 
 ## Map detail
 
@@ -41,7 +63,7 @@ Zoom with the wheel or choose a preset at the top. **Find active** centers each 
 
 The navigator asks before removing a parent. Its direct children stay open as independent roots. Their descendants stay attached. Browser close prompts are best effort. The browser can suppress the prompt, especially for a tab you have never interacted with. A reload or navigation can trigger the same generic warning.
 
-TabGrove works on ordinary links independently. Open Anyway handles JavaScript-only buttons. For a new pairing, follow the [project overview](PROJECT_OVERVIEW.md). Tree data lasts for the browser session. Restarting the browser or reloading TabGrove clears it.
+TabGrove works on ordinary links independently. BranchClick opens new tabs with an opener that TabGrove can follow. For the optional Open Anyway integration, follow the [project overview](PROJECT_OVERVIEW.md). Tree data lasts for the browser session. Restarting the browser or reloading TabGrove clears it.
 
 ## Development
 

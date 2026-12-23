@@ -1,14 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TabGrove</title><link rel="stylesheet" href="style.css"><script type="module" src="panel.js"></script></head>
+<title>TabGrove</title><link rel="stylesheet" href="style.css"><script type="module" src="start.js"></script></head>
 <body>
 <header>
  <div class="brand"><svg viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#106757"/><path d="M11 9v13q0 4 4 4h8M11 16h8q4 0 4-4V9" stroke="#ebffed" stroke-width="2"/><circle cx="11" cy="9" r="3" fill="#d2ed7c"/><circle cx="23" cy="9" r="3" fill="#fff"/><circle cx="23" cy="26" r="3" fill="#fff"/></svg>TabGrove</div>
  <button id="appearance" class="outline" aria-label="Appearance" title="Colors and sidebar position"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 3-2 4-4 4h-2c-2 0-3 1.5-2 3s0 3-2 3Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="10" r="1"/><circle cx="8" cy="15" r="1"/></svg><span>Appearance</span></button>
- <button id="map" class="outline" title="Alt+Shift+M">Tree map <span>↗</span></button>
- <button id="sidebar" class="outline" title="Open in your browser window (Alt+Shift+J)">Sidebar</button>
+ <button id="map" class="outline" title="Open tree map">Tree map <span>↗</span></button>
+ <button id="sidebar" class="outline" title="Open in your browser window">Sidebar</button>
  <button id="full" class="outline">Full screen</button>
+ <button id="hideRail" title="Close sidebar" aria-label="Close sidebar">×</button>
 </header>
+<section id="density"><button id="less" title="Zoom out">−</button><button id="densityLabel" title="Cycle detail · Alt + wheel to zoom · Middle-drag to pan">Titles</button><button id="more" title="Zoom in">+</button><button id="here" title="Find active" aria-label="Find active">◎</button></section>
 <section id="toolbar">
  <button id="track">＋ Track this tab</button>
  <div id="stats"></div>
@@ -20,7 +22,7 @@
 <div id="hint" hidden></div>
 <main id="viewport"><div id="surface"></div>
  <div id="empty" hidden><svg viewBox="0 0 108 80" fill="none" aria-hidden="true"><path d="M22 40h22q9 0 9-9V21q0-8 9-8h20M44 40q9 0 9 9v10q0 8 9 8h20" stroke="#92b8ac" stroke-width="2"/><rect x="3" y="29" width="30" height="22" rx="6" fill="#126757"/><rect x="75" y="2" width="30" height="22" rx="6" fill="#d3e99c" stroke="#76a084"/><rect x="75" y="56" width="30" height="22" rx="6" fill="white" stroke="#76a084"/></svg>
- <h2>Start a tree</h2><p>Select a page, then press Alt+Shift+G or choose Track this tab. Middle-click a link to add a branch.</p></div>
+ <h2>Start a tree</h2><p>Select a page and choose Track this tab. Middle-click a link to add a branch.</p></div>
 </main>
 <footer><span class="dot"></span>Active in window <span class="orphanKey">◇</span> Orphan
  <button id="locate" class="outline">Find active</button>
@@ -28,9 +30,10 @@
 <dialog id="settings" aria-labelledby="appearanceTitle">
  <button class="exit" id="done" aria-label="Close appearance">×</button>
  <h2 id="appearanceTitle">Appearance</h2>
+ <button id="controlsButton">Controls &amp; shortcuts →</button>
  <h3>Sidebar position</h3>
- <div id="positions"><button id="left">Left</button><button id="native">Edge sidebar</button></div>
- <p id="positionInfo">Left places a separate window beside your browser. Closing it restores your previous layout.</p>
+ <div id="positions"><button id="left">Left</button><button id="right">Right</button><button id="native">Native</button></div>
+ <p id="positionInfo">Drag the inner edge to resize Left or Right. Native uses the browser’s own panel.</p>
  <button id="showSide">Open sidebar</button>
  <h3>Tree colors</h3>
  <div id="presets"></div>
@@ -38,11 +41,27 @@
  <button id="resetColors">Reset colors</button>
  <p>Right-click a tab in the tree to color just that node or its branch.</p>
 </dialog>
+<dialog id="controls" aria-labelledby="controlTitle">
+ <button class="exit" id="exitControls" aria-label="Close controls">×</button>
+ <h2 id="controlTitle">Controls &amp; shortcuts</h2>
+ <p>Uncheck an action to disable it everywhere. Its shortcut stays saved.</p>
+ <section id="features"></section>
+ <label>Subtree modifier <select id="mods"><option>Ctrl+Shift</option><option>Alt+Shift</option><option>Ctrl+Alt</option><option value="">Off</option></select></label>
+ <p>Hold the modifier and click × to close a subtree or − to stop tracking it. Both ask for confirmation.</p>
+ <h3>Tree shortcuts</h3>
+ <p>Use these on a focused or hovered node. Select a shortcut and press a combination with Ctrl or Alt. Clear removes only the shortcut. Set the subtree modifier to Off to skip modified clicks too.</p>
+ <section id="keyList"></section>
+ <p id="keyFeedback" role="status"></p>
+ <button id="defaults">Reset tree shortcuts</button>
+ <h3>Browser shortcuts</h3><section id="commandList"></section>
+ <button id="manageKeys">Change or clear in browser ↗</button>
+</dialog>
 <dialog id="nodeMenu" aria-labelledby="nodeTitle">
  <button id="dismiss" aria-label="Dismiss">×</button><h2 id="nodeTitle"></h2><p id="nodeInfo"></p>
  <button id="visit">Go to tab</button><button id="toggleBranch">Collapse branch</button>
  <section id="paint"></section>
  <button id="detach">Stop tracking</button><button id="remove">Close tab</button>
+ <button id="detachTree">Stop tracking subtree</button><button id="removeTree">Close subtree</button>
 </dialog>
 <dialog id="confirm"><h2></h2><p></p><div><button id="cancel" autofocus>Cancel</button><button id="accept"></button></div></dialog>
 <div id="notice" role="status" hidden></div>

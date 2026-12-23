@@ -1,5 +1,7 @@
 import {fresh,byTab,add,drop,handoff,children} from './tree.mjs'
-import {openLeft,removed,undock} from './dock.mjs'
+import {openRail,hideRail,removed,syncRail,notifyRails,hasRail} from './dock.mjs'
+import {controls,featureNames} from './controls.mjs'
+import {subtree,signature} from './tree.mjs'
 
 const {tabs, windows, runtime, action, storage} = chrome
 const mapURL = runtime.getURL('panel.html?map')
@@ -15,14 +17,14 @@ function serial(fn) {
   return job
 }
 const read = async () => (await storage.session.get('tree')).tree || fresh()
-function refresh() { runtime.sendMessage({op:'changed'}).catch(ignore) }
+function refresh() { runtime.sendMessage({op:'changed'}).catch(ignore);notifyRails() }
 async function guard(tabId,on) {
   const spec = on ? {files:['guard.js']} : {func:()=>globalThis.__groveGuard?.()}
   await chrome.scripting.executeScript({target:{tabId}, ...spec}).catch(ignore)
 }
 async function decorate(s,tabId) {
   const n = byTab(s,tabId), k = count(s,n)
-  const msg = 'Open TabGrove map (Alt+Shift+M)' + (k ? ' · Closing leaves '+k+' direct child tab'+(k===1?'':'s')+' orphaned' : '')
+  const msg = 'Open TabGrove map' + (k ? ' · Closing leaves '+k+' direct child tab'+(k===1?'':'s')+' orphaned' : '')
   await Promise.all([
     action.setBadgeText({tabId,text:k ? String(k) : n ? '•' : ''}).catch(ignore),
     action.setBadgeBackgroundColor({tabId,color:k?'#ad571b':'#097464'}).catch(ignore),
@@ -32,9 +34,14 @@ async function decorate(s,tabId) {
 }
 async function change(edit) {
   const s = await read()
-  const before = new Map(s.nodes.map(n=>[n.tab,count(s,n)]))
+  const counts=()=>{
+    const totals=new Map()
+    for(const n of s.nodes)totals.set(n.parent,(totals.get(n.parent)||0)+1)
+    return new Map(s.nodes.map(n=>[n.tab,totals.get(n.id)||0]))
+  }
+  const before = counts()
   const result = await edit(s)
-  const after = new Map(s.nodes.map(n=>[n.tab,count(s,n)]))
+  const after = counts()
   const changed = [...new Set([...before.keys(),...after.keys()])].filter(id=>before.get(id)!==after.get(id))
   if (changed.length || result?.save) {
     await storage.session.set({tree:s})
@@ -64,6 +71,7 @@ tabs.onReplaced.addListener((id,old)=>serial(()=>change(s=>{
   if (n) n.tab=id
 })))
 tabs.onUpdated.addListener((id,info)=>{
+  if(info.status==='complete') serial(()=>syncRail(id))
   if (info.status==='complete' || info.url) serial(async()=>{
     const s=await read()
     if (count(s,byTab(s,id))) await guard(id,true)
@@ -72,6 +80,8 @@ tabs.onUpdated.addListener((id,info)=>{
 })
 for (const e of [tabs.onActivated,tabs.onAttached,tabs.onDetached,windows.onFocusChanged]) e.addListener(refresh)
 windows.onRemoved.addListener(id=>serial(()=>removed(id)))
+tabs.onActivated.addListener(({tabId})=>serial(()=>syncRail(tabId)))
+tabs.onAttached.addListener(tabId=>serial(()=>syncRail(tabId,true)))
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:false}).catch(ignore)
 action.onClicked.addListener(()=>serial(openMap))
 
@@ -86,18 +96,18 @@ async function jump(tab) {
   if (w.state==='minimized') await windows.update(w.id,{state:'normal'})
   await windows.update(w.id,{focused:true})
 }
-let preferredSide='native'
-const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'native'})
+let preferredSide='right'
+const preferencesReady=storage.local.get('sidebarSide').then(p=>{preferredSide=p.sidebarSide||'right'})
 storage.onChanged.addListener((delta,area)=>{
-  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'native'
+  if(area==='local' && delta.sidebarSide) preferredSide=delta.sidebarSide.newValue||'right'
 })
 chrome.commands.onCommand.addListener((command,tab)=>{
   if (command==='sidebar' && tab) {
     preferencesReady.then(async()=>{
       const host=tab.url?.startsWith(localUI) ? (await windows.getLastFocused({windowTypes:['normal']})).id : tab.windowId
-      if(preferredSide==='left') return serial(()=>openLeft(host))
+      if(preferredSide!=='native') return serial(async()=>await hasRail(host)?hideRail(host):openRail(host,preferredSide))
       await chrome.sidePanel.open({windowId:host})
-      await serial(undock)
+      await serial(()=>hideRail(host))
     }).catch(()=>serial(openMap))
     return
   }
@@ -131,8 +141,13 @@ async function snapshot(win) {
 }
 async function handle(m) {
   if (m.op==='state') return snapshot(m.win)
-  if (m.op==='left') {await openLeft(m.win);return}
-  if (m.op==='undock') return undock()
+  if (m.op==='rail') return openRail(m.win,m.side)
+  if (m.op==='undock') return hideRail(m.win)
+  if (m.op==='shortcuts') {
+    await tabs.create({windowId:m.win,url:'chrome://extensions/shortcuts'})
+    return
+  }
+  if (m.op==='commands') return chrome.commands.getAll()
   if (m.op==='track') {
     const t=await tabs.get(m.tab)
     if (!t.active || t.windowId!==m.win) throw Error('Active tab changed. Try again.')
@@ -150,6 +165,30 @@ async function handle(m) {
     return
   }
   if (m.op==='jump') return jump(await tabs.get(n.tab))
+  if(Object.hasOwn(featureNames,m.op)){
+    const options=controls((await storage.local.get('controls')).controls)
+    if(!options.enabled[m.op])throw Error('This action is disabled in Controls.')
+  }
+  if(m.op==='closeTree' || m.op==='forgetTree'){
+    const branch=subtree(s,n.id), members=signature(branch)
+    if(m.confirmed!==members)return {confirm:branch.length,members}
+    const ids=new Set(branch.map(item=>item.tab))
+    if(m.op==='forgetTree')return change(tree=>{
+      tree.nodes=tree.nodes.filter(item=>!ids.has(item.tab))
+    })
+    const parents=new Set(branch.map(item=>item.parent))
+    const guarded=branch.filter(item=>parents.has(item.id))
+    await Promise.all(guarded.map(item=>guard(item.tab,false)))
+    try {await tabs.remove([...ids].reverse())}
+    finally {
+      const live=new Set((await tabs.query({})).map(t=>t.id))
+      await change(tree=>{
+        for(const id of ids)if(!live.has(id))drop(tree,id)
+      })
+      await Promise.all(guarded.filter(item=>live.has(item.tab)).map(item=>guard(item.tab,true)))
+    }
+    return
+  }
   if (m.op==='close' || m.op==='forget') {
     const k=count(s,n)
     if (k && m.confirmed!==k) return {confirm:k}
@@ -162,7 +201,19 @@ async function handle(m) {
   }
 }
 runtime.onMessage.addListener((m,sender,reply)=>{
-  if (sender.id!==runtime.id || !sender.url?.startsWith(localUI) || m.op==='changed') return
-  serial(()=>handle(m)).then(data=>reply({data}),error=>reply({error:error.message}))
+  if (sender.id!==runtime.id || m.op==='changed') return
+  const fromUI=sender.url?.startsWith(localUI)
+  if(!fromUI && (!sender.tab || sender.frameId!==0 || !allowed(sender.tab)))return
+  serial(async()=>{
+    if(!fromUI){
+      if(!await hasRail(sender.tab.windowId))throw Error('Sidebar is closed.')
+      m.win=sender.tab.windowId
+      if(m.op==='native'){
+        await chrome.sidePanel.open({windowId:m.win})
+        return hideRail(m.win)
+      }
+    }
+    return handle(m)
+  }).then(data=>reply({data}),error=>reply({error:error.message}))
   return true
 })
