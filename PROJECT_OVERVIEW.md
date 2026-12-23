@@ -20,18 +20,7 @@ The primary use case is browsing AI-generated standalone HTML files. Many button
 
 ## Source map
 
-| File | Responsibility |
-| --- | --- |
-| [extension/manifest.json](extension/manifest.json) | Permissions, stable public extension key, companion ID allowlist, sidebar and shortcuts |
-| [extension/tree.mjs](extension/tree.mjs) | Stable IDs, insertion, removal, handoff and map coordinates |
-| [extension/worker.js](extension/worker.js) | Serializes mutations, consumes browser events, decorates parents, validates actions and returns snapshots |
-| [extension/guard.js](extension/guard.js) | Temporary on-page parent warning and browser leave guard |
-| [extension/dock.mjs](extension/dock.mjs), [rail.mjs](extension/rail.mjs) | Per-window opt-in, in-page sidebar mounting, sizing and removal |
-| [extension/controls.mjs](extension/controls.mjs) | Feature toggles, default keys and modified click handling |
-| [extension/colors.mjs](extension/colors.mjs) | Palette defaults, foreground contrast, node and branch overrides |
-| [extension/panel.html](extension/panel.html), [panel.js](extension/panel.js), [style.css](extension/style.css) | Shared sidebar and map, SVG connections, dialog, zoom, pan and full screen |
-| [integrations/](integrations) | Optional Open Anyway integration. The upstream extension is maintained separately. |
-| [tests/](tests) | Model tests, browser integration test and an artificial HTML fixture |
+Use the [feature guide](ARCHITECTURE.md) to find the right module and test for a change. Both builds share the same source in [extension](extension). The browser starts [worker.js](extension/worker.js) for tab events. The map and both sidebar types start [panel.js](extension/panel.js) for the interface.
 
 ## State and event ordering
 

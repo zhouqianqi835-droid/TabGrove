@@ -83,4 +83,4 @@ TabGrove works on ordinary links independently. BranchClick opens new tabs with 
 
 ## Development
 
-Run `node --test tests/tree.test.mjs`. See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the architecture, integration, test environment and known limits.
+Start with the [feature guide](ARCHITECTURE.md) to find the file for a bug or change. Run `node --test tests/*.test.mjs` for the fast checks. The [project overview](PROJECT_OVERVIEW.md) covers browser behavior, integration and known limits.

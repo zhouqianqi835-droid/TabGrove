@@ -5,9 +5,14 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'extension'
-FILES = (
-    'worker.js', 'dock.mjs', 'tree.mjs', 'colors.mjs', 'controls.mjs',
-    'guard.js', 'rail.mjs', 'panel.html', 'panel.js', 'start.js', 'style.css',
+# The manifest lists all modules imported by the embedded UI.
+# Keep worker-only code, extension pages and static assets private.
+PRIVATE_FILES = (
+    'worker.js', 'tree/actions.mjs', 'tree/guard.js',
+    'sidebar/background.mjs', 'sidebar/dock.mjs',
+    'panel.html', 'start.js', 'style.css',
+    'tree/tree.css', 'map/map.css', 'appearance/appearance.css',
+    'sidebar/sidebar.css', 'shortcuts/shortcuts.css',
     'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png',
 )
 
@@ -40,7 +45,8 @@ def build():
     out.mkdir(exist_ok=True)
     target = out / f"TabGrove-{manifest['version']}-firefox.zip"
     entries = {'manifest.json': (json.dumps(manifest, indent=2) + '\n').encode()}
-    entries.update({name: (SOURCE / name).read_bytes() for name in FILES})
+    public_files = manifest['web_accessible_resources'][0]['resources']
+    entries.update({name: (SOURCE / name).read_bytes() for name in (*PRIVATE_FILES, *public_files)})
     with zipfile.ZipFile(target, 'w') as archive:
         for name, data in entries.items():
             archive.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)

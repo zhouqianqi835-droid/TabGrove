@@ -8,7 +8,26 @@
   "permissions": ["tabs", "storage", "sidePanel", "webNavigation", "scripting"],
   "host_permissions": ["file:///*","https://*/*","http://*/*"],
   "web_accessible_resources": [{
-    "resources":["panel.js","tree.mjs","colors.mjs","controls.mjs","rail.mjs"],
+    "resources": [
+      "panel.js",
+      "appearance/colors.mjs",
+      "appearance/settings.mjs",
+      "map/layout.mjs",
+      "map/view.mjs",
+      "shared/dom.mjs",
+      "shared/pan.mjs",
+      "shortcuts/bindings.mjs",
+      "shortcuts/settings.mjs",
+      "sidebar/layout.mjs",
+      "sidebar/page-space.mjs",
+      "sidebar/rail.mjs",
+      "sidebar/settings.mjs",
+      "sidebar/view.mjs",
+      "tree/confirmation.mjs",
+      "tree/menu.mjs",
+      "tree/model.mjs",
+      "tree/row.mjs"
+    ],
     "matches":["file:///*","https://*/*","http://*/*"]
   }],
   "background": {"service_worker":"worker.js","type":"module"},

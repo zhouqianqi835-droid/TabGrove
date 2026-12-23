@@ -1,0 +1,251 @@
+/* Shared compact view for the native panel and both in-page positions. */
+.map #density {
+  display: none;
+}
+#density {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  padding: 6px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+#density button {
+  font-size: 13px;
+  padding: 4px 8px;
+  color: var(--green);
+  background: #eef6f2;
+}
+#density button:disabled {
+  opacity: 0.4;
+}
+#densityLabel {
+  flex: 1;
+}
+#hideRail {
+  font-size: 19px;
+  line-height: 1;
+  padding: 6px;
+}
+#grip {
+  position: absolute;
+  inset-block: 0;
+  width: 7px;
+  cursor: ew-resize;
+  touch-action: none;
+  background: #c2d4cc;
+  z-index: 1;
+}
+#grip:hover,
+#grip:focus-visible {
+  background: #418f79;
+}
+#grip[data-side='left'] {
+  right: 0;
+}
+#grip[data-side='right'] {
+  left: 0;
+}
+#grip:after {
+  content: '';
+  position: absolute;
+  inset: 45% 2px;
+  height: 44px;
+  border-radius: 3px;
+  background: #648d7b;
+}
+.embedded {
+  container-type: inline-size;
+  isolation: isolate;
+}
+.embedded[data-side='left'] {
+  padding-right: 7px;
+}
+.embedded[data-side='right'] {
+  padding-left: 7px;
+}
+.embedded header {
+  padding: 8px 4px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.embedded .brand {
+  font-size: 16px;
+  gap: 6px;
+}
+.embedded .brand svg {
+  width: 26px;
+}
+[data-density] main {
+  padding: 5px 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+[data-density] .row {
+  min-width: 0;
+  padding: 2px;
+  gap: 0;
+  margin-block: 4px;
+}
+[data-density] #surface {
+  position: relative;
+  isolation: isolate;
+}
+.stems {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 1.6;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+[data-density] .actions button,
+[data-density] .fold {
+  width: 20px;
+}
+[data-density] .jump {
+  padding: 3px 2px;
+}
+[data-density] .tagline {
+  overflow: hidden;
+  font-size: 10px;
+  gap: 4px;
+}
+[data-density='full'] .title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-density='nodes'] .row {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 3px;
+  margin-block: 3px;
+}
+[data-density='nodes'] .node {
+  position: relative;
+  font-size: 14px;
+  line-height: 1;
+  border-width: 2px;
+}
+[data-density='nodes'] .node:before {
+  inset: -4px;
+}
+[data-density='nodes'] .active .node {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 5px var(--c-active);
+}
+.slim .brand,
+.slim #stats,
+.slim #density button:not(#here),
+.slim #expand,
+.slim footer,
+.slim #hint,
+.slim #empty {
+  display: none;
+}
+.slim header,
+.slim #toolbar,
+.slim #density {
+  padding: 5px 1px;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.slim header {
+  flex-direction: column;
+}
+.slim #map,
+.slim #track {
+  font-size: 0;
+  padding: 5px;
+  width: 32px;
+  margin: 0;
+}
+.slim #map span,
+.slim #track:before {
+  font-size: 17px;
+  margin: 0;
+}
+.slim #track:before {
+  content: '+';
+}
+.slim #track:disabled:before {
+  content: '✓';
+}
+.slim #viewport {
+  padding-inline: 3px;
+  scrollbar-width: none;
+}
+.slim #appearance,
+.slim #here {
+  width: 32px;
+  justify-content: center;
+  padding: 4px;
+}
+.slim #surface {
+  width: 100%;
+}
+[data-density] #surface {
+  padding: 4px 0;
+}
+
+.embedded dialog {
+  font:
+    14px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: #193833;
+  background: white;
+}
+.embedded dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  overscroll-behavior: contain;
+}
+.embedded #notice {
+  position: absolute;
+  overflow-wrap: anywhere;
+}
+
+[data-density] .row:focus-within {
+  outline: 2px solid var(--c-active);
+  outline-offset: -1px;
+}
+@container (max-width:300px) {
+  .brand {
+    font-size: 0 !important;
+    gap: 0 !important;
+  }
+}
+@container (max-width:265px) {
+  #toolbar {
+    padding: 7px 4px;
+  }
+  footer {
+    font-size: 10px;
+    padding: 5px;
+    gap: 4px;
+  }
+  .row .actions {
+    flex-direction: column;
+  }
+}
+@container (max-width:210px) {
+  .brand {
+    display: none;
+  }
+  header {
+    justify-content: center;
+  }
+}
