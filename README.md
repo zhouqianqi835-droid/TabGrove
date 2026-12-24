@@ -4,6 +4,12 @@ Track where your tabs came from while exploring a web page or a local HTML app. 
 
 Open a fresh browser tab with **Ctrl+T** or **+**, search, then choose **Track this tab** to start another tree. Middle-clicking a link from a tracked tab adds a branch. The labels show tree and window numbers separately. Two independent trees can both be in Window 1. To split an existing branch, right-click its first tab in the map and choose **Detach as new tree**.
 
+## Known issues and sidebar limits
+
+- **Outlook on the web can go completely blank** when the TabGrove sidebar is open. Close the sidebar and try the separate tree map (**Alt+Shift+M**). If you were using **Left** or **Right**, you can also try **Appearance → Native**. These workarounds haven't been verified for Outlook. [Follow issue #1](https://github.com/zhouqianqi835-droid/TabGrove/issues/1).
+- **Built-in Home, New Tab and settings pages** can't be tracked or display the **Left** or **Right** sidebar. This includes pages such as `about:home`, `chrome://newtab/` and `edge://settings/`. Use the **Native** sidebar or tree map to navigate existing trees. To start a new tree, open a regular webpage first, then choose **Track this tab**. A custom homepage with an ordinary web address works like any other website.
+- **Other restricted pages** can block the in-page sidebar and close warnings. For local HTML files, enable file access for TabGrove and reload the file. TabGrove skips private and incognito tabs.
+
 ## Firefox desktop
 
 Run `python tools/build_firefox.py` with Python 3. The `-firefox.zip` in `dist/` contains the Firefox manifest and readable source. The matching `-source.zip` includes the original manifest, build script and reviewer instructions. It targets Firefox 142 or later. The release for Chrome and Edge still uses the original [extension](extension) folder.
