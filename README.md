@@ -7,6 +7,7 @@ Open a fresh browser tab with **Ctrl+T** or **+**, search, then choose **Track t
 ## Known issues and sidebar limits
 
 - **Outlook on the web can go completely blank** when the TabGrove sidebar is open. Close the sidebar and try the separate tree map (**Alt+Shift+M**). If you were using **Left** or **Right**, you can also try **Appearance → Native**. These workarounds haven't been verified for Outlook. [Follow issue #1](https://github.com/zhouqianqi835-droid/TabGrove/issues/1).
+- **Blank image previews (unconfirmed).** Some image pop-ups may appear blank with the **Left** or **Right** sidebar open. If this happens, reopen the image with the sidebar closed or set to **Native** and [report what changed in issue #2](https://github.com/zhouqianqi835-droid/TabGrove/issues/2).
 - **Built-in Home, New Tab and settings pages** can't be tracked or display the **Left** or **Right** sidebar. This includes pages such as `about:home`, `chrome://newtab/` and `edge://settings/`. Use the **Native** sidebar or tree map to navigate existing trees. To start a new tree, open a regular webpage first, then choose **Track this tab**. A custom homepage with an ordinary web address works like any other website.
 - **Other restricted pages** can block the in-page sidebar and close warnings. For local HTML files, enable file access for TabGrove and reload the file. TabGrove skips private and incognito tabs.
 
